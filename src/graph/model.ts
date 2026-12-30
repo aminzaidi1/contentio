@@ -9,14 +9,21 @@ export interface Forces { spread: number; length: number }
 
 export const groupId = (name: string) => 'group:' + name;
 
-/** Bigger for more likes. A post without numbers gets the smallest size. */
-export const postRadius = (p: Post) => (p.stats?.likes ? 4.5 + Math.max(0, Math.log10(p.stats.likes) - 1) * 1.9 : 4.5);
+const SMALLEST = 4.5, LARGEST = 12;
+/** Bigger for a better result, counted against the best one there is. Plain counts use a log scale, because a few posts dwarf the rest. */
+export function postSizes(posts: Post[], value: (p: Post) => number | null, isRate: boolean): (p: Post) => number {
+  const scale = (v: number) => (isRate ? Math.sqrt(v) : Math.log10(1 + v / 10)), top = Math.max(0, ...posts.map((p) => value(p) ?? 0));
+  return (p) => { const v = value(p); return v && top ? SMALLEST + (LARGEST - SMALLEST) * (scale(v) / scale(top)) : SMALLEST; };
+}
 
 /** Builds the dots and links. Dots that were there before keep their place, so a change flows instead of jumping. */
-export function buildModel(posts: Post[], groupOf: (p: Post) => string, before: Map<string, { x: number; y: number }>): Model {
+export function buildModel(posts: Post[], groupOf: (p: Post) => string, sizeOf: (p: Post) => number, before: Map<string, { x: number; y: number }>): Model {
   const groups = new Map<string, Node>(), byId = new Map<string, Node>();
   const names = [...new Set(posts.map(groupOf))].sort();
-  const dot = (id: string, label: string, r: number, x: number, y: number, post?: Post): Node => ({ id, label, r, links: 0, vx: 0, vy: 0, ...(before.get(id) ?? { x, y }), post });
+  const dot = (id: string, label: string, r: number, x: number, y: number, post?: Post): Node => {
+    const was = before.get(id);
+    return { id, label, r, links: 0, vx: 0, vy: 0, x: was?.x ?? x, y: was?.y ?? y, post };
+  };
   names.forEach((name, i) => {
     const a = (i / names.length) * Math.PI * 2;
     groups.set(name, dot(groupId(name), name, 0, Math.cos(a) * 160, Math.sin(a) * 160));
@@ -24,7 +31,7 @@ export function buildModel(posts: Post[], groupOf: (p: Post) => string, before: 
   const links: Link[] = [];
   posts.forEach((p, i) => {
     const g = groups.get(groupOf(p))!, a = i * 2.39996;
-    const n = dot(p.id, p.title, postRadius(p), g.x + Math.cos(a) * 40, g.y + Math.sin(a) * 40, p);
+    const n = dot(p.id, p.title, sizeOf(p), g.x + Math.cos(a) * 40, g.y + Math.sin(a) * 40, p);
     byId.set(p.id, n);
     links.push({ source: n, target: g, kind: 'group' });
     g.links++; n.links++;

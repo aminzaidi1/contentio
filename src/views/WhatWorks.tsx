@@ -3,13 +3,49 @@ import { STAT_KEYS } from '../data/types';
 import { statLabel } from '../lib/edit';
 import { compareGroups, hasStats, MEASURES, type MeasureKey } from '../lib/stats';
 import { full, plural } from '../lib/text';
-import { allPosts, isSkipped, ourPosts, outsidePosts, pageName, pages, posts, setUi, sheet, ui } from '../state';
-import { Cover, Head, Row, Select } from '../ui/bits';
+import { allPosts, isSkipped, ledTo, ourPosts, outsidePosts, pageName, pages, posts, setUi, sheet, ui } from '../state';
+import { gaps, sequels } from '../lib/next';
+import { Cover, Head, Row, Segmented, Select } from '../ui/bits';
 import { draftOf } from '../ui/draft';
 
 const pageOf = (p: Post) => pages.value.get(p.page ?? '');
 
 export function WhatWorks() {
+  const u = ui.value, next = u.works === 'next';
+  return (
+    <div class="wrap">
+      <Head title="What works" text={next ? 'Ideas drawn from your own numbers and the posts you saved.' : 'The middle result for each group. Pale bars rest on one or two posts, so treat those as hints.'}>
+        <Segmented label="Show" value={u.works} options={[['results', 'Results'], ['next', 'What to make next']]} onChange={(v) => setUi({ works: v })} />
+      </Head>
+      {next ? <Next /> : <><Results /><Compare /></>}
+    </div>
+  );
+}
+
+const startIdea = (p: Partial<Post>) => (sheet.value = { t: 'edit-post', draft: draftOf({ kind: 'ours', ...p }) });
+
+function Next() {
+  const u = ui.value, measure = MEASURES[u.measure], label = measure.label.toLowerCase();
+  const found = (['angle', 'format'] as const).flatMap((by) => gaps(allPosts.value, pages.value, u.measure, by, isSkipped).slice(0, by === 'angle' ? 5 : 2).map((g) => ({ ...g, by })));
+  const again = sequels(allPosts.value, pages.value, u.measure).slice(0, 5);
+  const unused = outsidePosts.value.filter((p) => !ledTo(p.id).length).map((post) => ({ post, v: measure.of(post, pageOf(post)) })).filter((x): x is { post: Post; v: number } => x.v != null).sort((a, b) => b.v - a.v).slice(0, 6);
+  const counted = ourPosts.value.filter(hasStats).length;
+  return (
+    <>
+      <div class="tools"><Select showLabel label="Judge by" value={u.measure} options={Object.entries(MEASURES).map(([k, m]) => [k, m.label])} onChange={(v) => setUi({ measure: v as MeasureKey })} /></div>
+      <section class="group"><h3>Do it again</h3><p class="mut">{again.length ? 'Our posts that beat our usual result. Good ones for a sequel.' : counted < 5 ? `Our own winners show up here once 5 posts have numbers. ${counted ? `${counted} so far.` : 'None have them yet.'}` : 'No post of ours stands out by this measure yet.'}</p>
+        {again.map(({ post, times }) => <div class="lead" key={post.id}><Row post={post} detail={`${full(times)} times our usual`} /><button onClick={() => startIdea({ title: `${post.title}, part 2`, theme: post.theme, angle: post.angle, format: post.format, keyword: post.keyword })}>Plan a sequel</button></div>)}</section>
+      <section class="group"><h3>Try what we rarely do</h3><p class="mut">What does well for others by {label}, led by strong ones we have made least of.</p>
+        {found.map((g) => <div class="lead" key={g.by + g.value}><div><b>{g.value}</b><span class="mut">{full(g.result)} {label} across {plural(g.from, 'saved post')}. We have made {g.made || 'none'}.{g.from < 3 && ' Only a hint.'}</span></div><button onClick={() => startIdea({ [g.by]: g.value, inspiredBy: [g.example.id] })}>Start an idea</button></div>)}
+        {!found.length && <p class="mut">No saved post has the numbers for this measure.</p>}</section>
+      <section class="group"><h3>Saved posts we haven’t used</h3>
+        {unused.map(({ post, v }) => <div class="lead" key={post.id}><Row post={post} detail={`${pageName(post.page)}, ${full(v)} ${label}`} /><button onClick={() => startIdea({ theme: post.theme, angle: post.angle, format: post.format, inspiredBy: [post.id] })}>Start an idea</button></div>)}
+        {!unused.length && <p class="mut">Every saved post with this number has already led to one of ours.</p>}</section>
+    </>
+  );
+}
+
+function Results() {
   const u = ui.value, measure = MEASURES[u.measure];
   const groups = compareGroups(allPosts.value, pages.value, u.measure, (p) => (u.splitBy === 'keyword' ? (p.keyword ? 'Has a comment keyword' : 'No keyword') : p[u.splitBy] || 'Not set'));
   const max = Math.max(1e-9, ...groups.flatMap((g) => [g.ours ?? 0, g.outside ?? 0]));
@@ -19,8 +55,7 @@ export function WhatWorks() {
     <div class={`bar ${cls} ${n < 3 ? 'few' : ''}`} title={`${measure.label}: ${full(v)}, from ${plural(n, 'post')}`}><i style={{ width: `${(v / max) * 100}%` }} /><b>{full(v)}</b><span class="mut">{plural(n, 'post')}</span></div>
   );
   return (
-    <div class="wrap">
-      <Head title="What works" text="The middle result for each group. Pale bars rest on one or two posts, so treat those as hints." />
+    <>
       <p class="note">{counted ? `${counted} of our posts ${counted === 1 ? 'has' : 'have'} numbers so far.` : 'None of our posts have numbers yet, so this only shows posts we saved from others.'}{solid < 2 && ' There is too little here to call a winner.'} Saved posts were picked because we liked them, so they lean toward winners.</p>
       <div class="tools">
         <Select showLabel label="Measure" value={u.measure} options={Object.entries(MEASURES).map(([k, m]) => [k, m.label])} onChange={(v) => setUi({ measure: v as MeasureKey })} />
@@ -32,8 +67,7 @@ export function WhatWorks() {
         </section>
         <section><h3>Top posts by this measure</h3><div class="rows">{top.map(({ post, v }) => <Row key={post.id} post={post} detail={pageName(post.page)} right={full(v)} />)}{!top.length && <p class="mut">Nothing to rank yet.</p>}</div></section>
       </div>
-      <Compare />
-    </div>
+    </>
   );
 }
 

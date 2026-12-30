@@ -22,6 +22,8 @@ export interface Post {
   keyword?: string;
   slides?: number;
   link?: string;
+  /** The day we mean to post it, YYYY-MM-DD. */
+  plannedOn?: string;
   postedOn?: string;
   stats?: Stats;
   /** The day the stats were read, YYYY-MM-DD. */
@@ -63,6 +65,8 @@ export interface Reading extends Stats {
   angle?: string | null;
 }
 
+export interface HookAsk { title: string; theme?: string; angle?: string; notes?: string; winners: string[]; ours: string[] }
+
 /** Where content lives. Add a backend by implementing this. */
 export interface Store {
   watch<T extends Post | Page>(name: Collection, next: (rows: T[]) => void, fail: () => void): () => void;
@@ -72,6 +76,8 @@ export interface Store {
   imageUrl(id: string): Promise<string | null> | string | null;
   /** Null when this backend can't keep images. */
   upload: ((image: Blob) => Promise<string>) | null;
+  /** Writes new hooks for a post, learning from ones that did well. Null when no model is available. */
+  suggestHooks: ((ask: HookAsk) => Promise<string[]>) | null;
   /** Null when no model is available to read screenshots. */
   readScreenshot: ((image: Blob, known: { themes: string[]; angles: string[] }) => Promise<Reading>) | null;
 }

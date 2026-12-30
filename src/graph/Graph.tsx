@@ -5,11 +5,12 @@ import 'd3-transition';
 import { zoom, zoomIdentity } from 'd3-zoom';
 import { useEffect, useRef } from 'preact/hooks';
 import type { Post } from '../data/types';
+import { MEASURES, type MeasureKey } from '../lib/stats';
 import { plural } from '../lib/text';
 import { allPosts, groupOf, isSkipped, ledTo, pageName, pages, problem, ready, setUi, sheet, ui, type GroupBy } from '../state';
 import { Cover, Dot, Icon, Numbers, Select } from '../ui/bits';
 import { cover } from './covers';
-import { buildModel, simulate, type Link, type Model, type Node } from './model';
+import { buildModel, postSizes, simulate, type Link, type Model, type Node } from './model';
 import { paint, scaleAt, type Palette } from './paint';
 
 const DONE = ['Ready to post', 'Posted'];
@@ -102,11 +103,12 @@ export function Graph() {
       if (!w || !ready.value) return;
       const s = ui.value;
       const shown = allPosts.value.filter((p) => (p.kind === 'ours' ? s.showOurs && (s.showSkipped || !isSkipped(p)) : s.showOutside));
-      const shape = [s.groupBy, s.showThreads, s.spread, s.length, Math.round((h / w) * 4), shown.map((p) => [p.id, groupOf(p, s.groupBy), p.stats?.likes, p.inspiredBy].join('|'))].join('~');
+      const measure = MEASURES[s.sizeBy], sizeOf = postSizes(shown, (p) => measure.of(p, pages.value.get(p.page ?? '')), s.sizeBy.endsWith('Rate'));
+      const shape = [s.groupBy, s.sizeBy, s.showThreads, s.spread, s.length, Math.round((h / w) * 4), shown.map((p) => [p.id, groupOf(p, s.groupBy), sizeOf(p), p.inspiredBy].join('|'))].join('~');
       if (shape === built) { const by = new Map(shown.map((p) => [p.id, p])); for (const n of model.nodes) if (n.post) n.post = by.get(n.id)!; return wake(); }
       const first = !built;
       built = shape;
-      model = buildModel(s.showThreads ? shown : shown.map((p) => ({ ...p, inspiredBy: undefined })), (p) => groupOf(p, s.groupBy), new Map(model.nodes.map((n) => [n.id, n])));
+      model = buildModel(s.showThreads ? shown : shown.map((p) => ({ ...p, inspiredBy: undefined })), (p) => groupOf(p, s.groupBy), sizeOf, new Map(model.nodes.map((n) => [n.id, n])));
       sim = simulate(model, h / w, s);
       focus = null;
       if (selected.peek() && !model.nodes.some((n) => n.id === selected.peek())) selected.value = null;
@@ -217,8 +219,9 @@ export function Graph() {
           <h3>Show</h3>
           {toggle('showOutside', 'Saved posts', 'dot')}{toggle('showOurs', 'Our posts', 'dot ours')}{toggle('showThreads', 'Inspired-by links')}{toggle('showSkipped', 'Skipped ideas')}
           <h3>Display</h3>
+          <Select showLabel label="Bigger dots mean more" value={u.sizeBy} options={Object.entries(MEASURES).map(([k, m]) => [k, m.label])} onChange={(v) => setUi({ sizeBy: v as MeasureKey })} />
           {slider('nodeSize', 'Dot size', 0.6, 2)}{slider('spread', 'Spread', 0.3, 3)}{slider('length', 'Link length', 0.5, 3)}
-          <p class="mut">Bigger dots have more likes. Faint ones are not ready to post yet.</p>
+          <p class="mut">Faint dots are not ready to post yet. The smallest ones may have no number for this.</p>
           <button class="link" onClick={() => setUi(DEFAULTS)}>Restore default display</button>
         </div>
       )}

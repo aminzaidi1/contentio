@@ -3,7 +3,7 @@ import { artifactStore } from './data/artifact';
 import { localStore } from './data/local';
 import type { Page, Post } from './data/types';
 import { Graph } from './graph/Graph';
-import { pages, posts, problem, ready, say, setUi, sheet, store, TABS, toast, ui, type Tab } from './state';
+import { dueForNumbers, pages, posts, problem, ready, say, setUi, sheet, store, TABS, toast, ui, type Tab } from './state';
 import './style.css';
 import { draftOf } from './ui/draft';
 import { Sheets } from './ui/Sheets';
@@ -13,7 +13,7 @@ import { WhatWorks } from './views/WhatWorks';
 
 declare module 'preact' { namespace JSX { interface IntrinsicElements { 'claude-header': HTMLAttributes<HTMLElement> } } }
 
-const Tabs = () => <nav class="tabs" aria-label="Views">{TABS.map(([k, label]) => <a key={k} href={'#' + k} aria-current={ui.value.tab === k ? 'page' : undefined}>{label}</a>)}</nav>;
+const Tabs = () => <nav class="tabs" aria-label="Views">{TABS.map(([k, label]) => <a key={k} href={'#' + k} aria-current={ui.value.tab === k ? 'page' : undefined}>{label}{k === 'ours' && dueForNumbers.value.length > 0 && <span class="badge" aria-label={`, ${dueForNumbers.value.length} waiting for numbers`} />}</a>)}</nav>;
 
 function App() {
   const tab = ui.value.tab, View = { graph: null, inspiration: Inspiration, ours: OurPosts, works: WhatWorks }[tab];

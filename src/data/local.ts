@@ -49,5 +49,6 @@ export async function localStore(): Promise<Store> {
     },
     async upload(image) { const id = crypto.randomUUID(); await done(at('images', 'readwrite').put(image, id)); return id; },
     readScreenshot: null,
+    suggestHooks: null,
   };
 }

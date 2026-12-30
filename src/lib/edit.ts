@@ -37,7 +37,7 @@ export function applyPost(old: Omit<Post, 'id'> | null, kind: Post['kind'], f: R
   if (!page) throw new FieldError('Add the page it came from.', 'page');
   const base = withStats(old ?? { kind, title: '', addedOn: day, source: 'Added on the page' }, stats, day);
   const shared = { ...base, kind, page, title: v('title'), theme: v('theme'), angle: v('angle'), format: v('format'), keyword: v('keyword').toUpperCase(), link: link(v('link')), postedOn: v('postedOn'), notes: v('notes'), image };
-  return clean(kind === 'ours' ? { ...shared, status: v('status') || 'Idea', hook: v('hook'), inspiredBy } : { ...shared, status: 'Saved', hook: v('title'), works: v('works') });
+  return clean(kind === 'ours' ? { ...shared, status: v('status') || 'Idea', plannedOn: v('plannedOn'), hook: v('hook'), inspiredBy } : { ...shared, status: 'Saved', hook: v('title'), works: v('works') });
 }
 
 export const newPage = (handle: string): Omit<Page, 'id'> => ({ name: '@' + handle, handle, kind: 'outside', link: `https://www.instagram.com/${handle}/` });

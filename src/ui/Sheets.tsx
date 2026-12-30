@@ -8,6 +8,7 @@ import { allPosts, isSkipped, ledTo, pageName, pages, posts, say, sayFailed, set
 import { Cover, Dot, Row } from './bits';
 import { draftOf } from './draft';
 import { EditPage, EditPost } from './Forms';
+import { ImportSheet } from './Import';
 
 export function Sheets() {
   const s = sheet.value, dialog = useRef<HTMLDialogElement>(null);
@@ -17,12 +18,13 @@ export function Sheets() {
     if (s && !d.open) d.showModal();
     if (!s && d.open) d.close();
     d.scrollTop = 0;
-  }, [s?.t, s?.id]);
+  }, [s?.t, s && 'id' in s ? s.id : '']);
   return (
     <dialog ref={dialog} aria-label="Details" onClose={() => (sheet.value = null)} onClick={(e) => { if (e.target === dialog.current && !editing) sheet.value = null; }}>
       {s?.t === 'post' && posts.value.get(s.id) && <PostSheet key={s.id} post={posts.value.get(s.id)!} />}
       {s?.t === 'page' && pages.value.get(s.id) && <PageSheet key={s.id} page={pages.value.get(s.id)!} />}
       {s?.t === 'edit-post' && <EditPost key={s.id ?? 'new'} id={s.id} draft={s.draft} />}
+      {s?.t === 'edit-import' && <ImportSheet />}
       {s?.t === 'edit-page' && <EditPage key={s.id ?? 'new'} id={s.id} fields={s.fields} />}
     </dialog>
   );
@@ -35,7 +37,7 @@ const Stat = ({ value, label }: { value: string; label: string }) => <div><b>{va
 function PostSheet({ post: p }: { post: Post }) {
   const ours = p.kind === 'ours', from = (p.inspiredBy ?? []).map((i) => posts.value.get(i)).filter((x): x is Post => !!x), led = ledTo(p.id);
   const page = pages.value.get(p.page ?? '');
-  const facts = [p.theme, [p.format, p.slides && p.slides > 1 && `${p.slides} slides`].filter(Boolean).join(', '), p.angle, p.keyword && `Keyword ${p.keyword}`, ours && p.batch, ours && p.postNo && `Post ${p.postNo}`, p.postedOn && `Posted ${niceDate(p.postedOn)}`].filter(Boolean);
+  const facts = [p.theme, [p.format, p.slides && p.slides > 1 && `${p.slides} slides`].filter(Boolean).join(', '), p.angle, p.keyword && `Keyword ${p.keyword}`, ours && p.batch, ours && p.postNo && `Post ${p.postNo}`, ours && p.status !== 'Posted' && p.plannedOn && `Planned for ${niceDate(p.plannedOn)}`, p.postedOn && `Posted ${niceDate(p.postedOn)}`].filter(Boolean);
   const rates = (['commentRate', 'shareRate', 'likeRate'] as const).map((k) => [MEASURES[k].label.toLowerCase(), MEASURES[k].of(p, page)] as const).filter(([, v]) => v != null).map(([l, v]) => `${full(v)} ${l}`);
   return (
     <SheetFrame top={<span class="who"><Dot post={p} />{ours ? `Ours, ${(p.status ?? '').toLowerCase()}` : <button class="link" onClick={() => p.page && page && (sheet.value = { t: 'page', id: p.page })}>{pageName(p.page)}</button>}</span>}>
@@ -52,7 +54,7 @@ function PostSheet({ post: p }: { post: Post }) {
       {led.length > 0 && <section><h3>Led to our posts</h3><div class="rows">{led.map((x) => <Row key={x.id} post={x} detail={x.angle} right={x.status} />)}</div></section>}
       <div class="actions">
         <button class="primary" onClick={() => (sheet.value = { t: 'edit-post', id: p.id, draft: draftOf(p) })}>{hasStats(p) ? 'Edit or update numbers' : 'Add numbers or edit'}</button>
-        {ours ? <button onClick={() => { sheet.value = null; setUi({ tab: 'works', compareOurs: p.id, compareOutside: '' }); setTimeout(() => document.getElementById('compare')?.scrollIntoView(), 50); }}>Compare</button>
+        {ours ? <button onClick={() => { sheet.value = null; setUi({ tab: 'works', works: 'results', compareOurs: p.id, compareOutside: '' }); setTimeout(() => document.getElementById('compare')?.scrollIntoView(), 50); }}>Compare</button>
           : <button onClick={() => (sheet.value = { t: 'edit-post', draft: draftOf({ kind: 'ours', theme: p.theme, angle: p.angle, format: p.format, inspiredBy: [p.id] }) })}>Start an idea from this</button>}
       </div>
     </SheetFrame>

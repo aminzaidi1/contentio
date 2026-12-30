@@ -34,6 +34,7 @@ function Posts() {
         <Select label="Category" value={u.inspirationTheme} options={[['', 'All categories'], ...themes.map((t) => [t, t] as [string, string])]} onChange={(v) => setUi({ inspirationTheme: v })} />
         <Select label="Sort" value={u.inspirationSort} options={SORTS} onChange={(v) => setUi({ inspirationSort: v })} />
       </div>
+      <div><button onClick={() => (sheet.value = { t: 'edit-import' })}>Import from a file</button></div>
       {list.length ? (
         <div class="wall">{list.map((p) => <button class="card" key={p.id} onClick={() => openPost(p.id)}><Cover post={p} /><span class="who"><Dot post={p} />{pageName(p.page)}</span><b>{p.title}</b><Numbers post={p} /></button>)}</div>
       ) : <p class="note">{outsidePosts.value.length ? 'No saved posts match.' : 'Nothing saved yet. Add a post you like, with a screenshot and its numbers.'}</p>}

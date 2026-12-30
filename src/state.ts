@@ -1,7 +1,9 @@
 import { computed, signal } from '@preact/signals';
 import type { Page, Post, Store } from './data/types';
 import { SKIPPED } from './data/types';
+import { numbersDue } from './lib/plan';
 import type { MeasureKey } from './lib/stats';
+import { today } from './lib/text';
 
 export const TABS = [['graph', 'Graph'], ['inspiration', 'Inspiration'], ['ours', 'Our posts'], ['works', 'What works']] as const;
 export type Tab = (typeof TABS)[number][0];
@@ -20,17 +22,19 @@ export const ui = signal({
   showOutside: true, showOurs: true, showThreads: true, showSkipped: false,
   nodeSize: 1, spread: 1, length: 1,
   inspiration: 'posts' as 'posts' | 'pages', inspirationSort: 'likes', inspirationTheme: '',
-  ours: 'pipeline' as 'pipeline' | 'hooks', hooksFrom: 'all',
+  ours: 'pipeline' as 'pipeline' | 'calendar' | 'hooks', hooksFrom: 'all',
+  works: 'results' as 'results' | 'next', sizeBy: 'likes' as MeasureKey,
   measure: 'commentRate' as MeasureKey, splitBy: 'keyword' as 'keyword' | 'theme' | 'angle' | 'format',
   compareOurs: '', compareOutside: '',
 });
 export const setUi = (patch: Partial<typeof ui.value>) => { ui.value = { ...ui.value, ...patch }; };
 
-export interface PostDraft { kind: Post['kind']; fields: Record<string, string>; inspiredBy: string[]; image?: string }
+export interface PostDraft { kind: Post['kind']; fields: Record<string, string>; inspiredBy: string[]; image?: string; /** Shows only the numbers, for a quick update. */ quick?: boolean }
 export type Sheet =
   | { t: 'post'; id: string }
   | { t: 'page'; id: string }
   | { t: 'edit-post'; id?: string; draft: PostDraft }
+  | { t: 'edit-import' }
   | { t: 'edit-page'; id?: string; fields: Record<string, string> };
 export const sheet = signal<Sheet | null>(null);
 
@@ -48,6 +52,9 @@ export const allPosts = computed(() => [...posts.value.values()]);
 export const ourPosts = computed(() => allPosts.value.filter((p) => p.kind === 'ours'));
 export const outsidePosts = computed(() => allPosts.value.filter((p) => p.kind !== 'ours'));
 export const ownPageId = computed(() => [...pages.value.values()].find((p) => p.kind === 'ours')?.id ?? 'me');
+
+/** Posted posts still waiting for their numbers. */
+export const dueForNumbers = computed(() => { const day = today(); return ourPosts.value.filter((p) => numbersDue(p, day)); });
 
 export const isSkipped = (p: Post) => (SKIPPED as readonly string[]).includes(p.status ?? '');
 export const pageName = (id?: string) => pages.value.get(id ?? '')?.name || (id ? '@' + id : 'Unknown page');

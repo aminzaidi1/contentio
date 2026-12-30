@@ -1,18 +1,21 @@
 import { useSignal } from '@preact/signals';
 import { SKIPPED, STAGES, type Post } from '../data/types';
 import { hasStats } from '../lib/stats';
-import { short } from '../lib/text';
-import { allPosts, isSkipped, ourPosts, pageName, say, setUi, ui } from '../state';
+import { plural, short, today } from '../lib/text';
+import { numbersDue } from '../lib/plan';
+import { allPosts, dueForNumbers, isSkipped, ourPosts, pageName, say, setUi, sheet, ui } from '../state';
 import { Dot, Head, Row, Segmented, Select } from '../ui/bits';
+import { draftOf } from '../ui/draft';
+import { Calendar } from './Calendar';
 
 export function OurPosts() {
   const u = ui.value;
   return (
     <div class="wrap">
-      <Head title="Our posts" text={u.ours === 'hooks' ? 'Every hook we have written or saved, ready to copy and rework.' : 'Every post from idea to posted. Add numbers once a post has been up for about a week.'}>
-        <Segmented label="Show" value={u.ours} options={[['pipeline', 'Pipeline'], ['hooks', 'Hooks']]} onChange={(v) => setUi({ ours: v })} />
+      <Head title="Our posts" text={u.ours === 'hooks' ? 'Every hook we have written or saved, ready to copy and rework.' : u.ours === 'calendar' ? 'What goes out when. Tap a day to see it or add to it.' : 'Every post from idea to posted. Add numbers once a post has been up for about a week.'}>
+        <Segmented label="Show" value={u.ours} options={[['pipeline', 'Pipeline'], ['calendar', 'Calendar'], ['hooks', 'Hooks']]} onChange={(v) => setUi({ ours: v })} />
       </Head>
-      {u.ours === 'hooks' ? <Hooks /> : <Pipeline />}
+      {u.ours === 'hooks' ? <Hooks /> : u.ours === 'calendar' ? <Calendar /> : <Pipeline />}
     </div>
   );
 }
@@ -22,8 +25,10 @@ function Pipeline() {
   const query = useSignal(''), open = useSignal<string[]>([]), q = query.value.toLowerCase();
   const list = ourPosts.value.filter((p) => !q || [p.title, p.hook, p.theme, p.keyword, p.batch].join(' ').toLowerCase().includes(q));
   const newest = (a: Post, b: Post) => (b.postNo ?? '').localeCompare(a.postNo ?? '') || (b.batch ?? '').localeCompare(a.batch ?? '');
+  const due = dueForNumbers.value, quick = (p: Post) => (sheet.value = { t: 'edit-post', id: p.id, draft: { ...draftOf(p), quick: true } });
   return (
     <>
+      {due.length > 0 && !q && <section class="note due"><div><h3>{plural(due.length, 'post')} waiting for numbers</h3><p class="mut">{due[0].title}{numbersDue(due[0], today()) !== 'No numbers yet' && `: ${numbersDue(due[0], today())!.toLowerCase()}`}{due.length > 1 && `, and ${due.length - 1} more`}</p></div><button class="primary" onClick={() => quick(due[0])}>Add numbers</button></section>}
       <div class="flow">{STAGES.map((s) => <button key={s} onClick={() => document.getElementById(anchor(s))?.scrollIntoView({ block: 'start' })}><b>{ourPosts.value.filter((p) => p.status === s).length}</b>{s}</button>)}</div>
       <input type="search" placeholder="Search our posts" aria-label="Search our posts" value={query.value} onInput={(e) => (query.value = e.currentTarget.value)} />
       {[...STAGES, ...SKIPPED].map((s) => {
