@@ -18,15 +18,15 @@ async function find(page: Page, title: string) {
 
 test('finds a post in the graph, and lets go of it and takes it again with a tap', async ({ page }) => {
   await page.goto('/');
-  await find(page, 'Every spice on one page');
+  await find(page, 'Data scientist map');
   const peek = page.locator('.peek'), box = (await page.locator('canvas').boundingBox())!;
-  await expect(peek).toContainText('Every spice on one page');
-  await page.waitForTimeout(700); // The view glides to the post.
+  await expect(peek).toContainText('Data scientist map');
+  await page.waitForTimeout(1200); // The view glides to the post.
   const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.42);
   await tap(); await expect(peek).toBeHidden();
-  await tap(); await expect(peek).toContainText('Every spice on one page');
+  await tap(); await expect(peek).toContainText('Data scientist map');
   await peek.click();
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Every spice on one page' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Data scientist map' })).toBeVisible();
 });
 
 test('adds a post, changes it, and still has it after a reload', async ({ page }) => {
@@ -63,14 +63,20 @@ test('imports a CSV, and does not add the same posts twice', async ({ page }) =>
 });
 
 test('spreads ready posts over the calendar, and takes it back', async ({ page }) => {
+  // The planned days are in the past later on, so stand still on a day before them.
+  await page.clock.setFixedTime(new Date('2026-12-30T12:00:00'));
   await page.goto('/#ours');
   await page.getByRole('button', { name: 'Calendar' }).click();
-  await page.getByRole('button', { name: 'Plan 3 posts' }).click();
-  await expect(page.locator('.toast')).toContainText('3 posts planned');
-  await expect(page.locator('.days .marks .dot.ours').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Dec 31, 2026, 5 posts' }).click();
+  for (const title of ['Study methods tier list', 'Student freebies']) {
+    await page.getByLabel(`Day for ${title}`).fill('');
+    await expect(page.getByLabel(`Day for ${title}`)).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Plan 2 posts' }).click();
+  await expect(page.locator('.toast')).toContainText('2 posts planned');
   await expect(page.getByText('without a day')).toBeHidden();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('heading', { name: '3 ready posts without a day' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '2 ready posts without a day' })).toBeVisible();
 });
 
 test('restores a backup in an empty browser, with its cover', async ({ page, browser }) => {
@@ -93,7 +99,7 @@ test('restores a backup in an empty browser, with its cover', async ({ page, bro
   await other.goto('/#ours');
   const pick = async () => {
     await other.getByRole('button', { name: 'Back up or restore' }).click();
-    await other.locator('dialog input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...saved, posts: saved.posts.filter((p: { id: string }) => p.id !== 'm9') })) });
+    await other.locator('dialog input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...saved, posts: saved.posts.filter((p: { id: string }) => p.id !== 'tb-21') })) });
   };
   await pick();
   await expect(other.getByRole('status')).toContainText('2 added');
@@ -102,9 +108,10 @@ test('restores a backup in an empty browser, with its cover', async ({ page, bro
   await other.getByRole('button', { name: 'Restore', exact: true }).click();
   await other.getByRole('button', { name: 'Tap again to delete 1' }).click();
   await expect(other.locator('.toast')).toContainText('Backup restored');
-  await expect(other.getByRole('button', { name: /Why your cookies go flat/ })).toHaveCount(0);
+  await other.getByRole('searchbox').fill('One bad');
+  await expect(other.getByRole('button', { name: /One bad exam/ })).toHaveCount(0);
   await other.getByRole('button', { name: 'Undo' }).click();
-  await expect(other.getByRole('button', { name: /Why your cookies go flat/ })).toHaveCount(1);
+  await expect(other.getByRole('button', { name: /One bad exam/ })).toHaveCount(1);
   await expect(other.locator('.toast')).toBeHidden();
   await pick();
   await other.getByRole('button', { name: 'Restore', exact: true }).click();
@@ -115,7 +122,7 @@ test('restores a backup in an empty browser, with its cover', async ({ page, bro
   await other.context().close();
 });
 
-test('keeps what an earlier version of the app stored in this browser', async ({ page }) => {
+test('moves a browser with demo posts to the real ones, and keeps what was added by hand', async ({ page }) => {
   await page.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
   await page.goto('/blank');
   await page.evaluate(() => new Promise<void>((ok, no) => {
@@ -123,6 +130,7 @@ test('keeps what an earlier version of the app stored in this browser', async ({
     r.onupgradeneeded = () => {
       for (const n of ['posts', 'pages', 'images']) r.result.createObjectStore(n);
       r.transaction!.objectStore('posts').put({ kind: 'ours', title: 'Added by hand', status: 'Idea', page: 'mine' }, 'u-1');
+      r.transaction!.objectStore('posts').put({ kind: 'ours', title: 'Old demo post', status: 'Idea', page: 'mykitchen', source: 'Demo data' }, 'm1');
       r.transaction!.objectStore('pages').put({ kind: 'ours', name: 'Mine' }, 'mine');
     };
     r.onsuccess = () => { r.result.close(); ok(); };
@@ -130,6 +138,8 @@ test('keeps what an earlier version of the app stored in this browser', async ({
   }));
   await page.goto('/#ours');
   await expect(page.getByRole('button', { name: /Added by hand/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Old demo post/ })).toHaveCount(0);
+  await expect(page.locator('.flow').getByRole('button', { name: /25\s*Ready to post/ })).toBeVisible();
 });
 
 test('draws with its own font inside a sandboxed frame', async ({ page }) => {

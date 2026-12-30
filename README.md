@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-It opens with made-up demo posts and keeps everything in your browser. There is no account and no server.
+It opens with the ThinkBridge seed posts (the Ohio evening queue and the 20 post batch, posts 11 to 35) and keeps everything in your browser. There is no account and no server. The made-up cooking data in `src/data/demo.ts` is kept as a labelled fallback and is not loaded by default.
 
 ```sh
 npm test        # unit tests
@@ -44,8 +44,8 @@ The copy in daily use is a private Claude artifact, and **its database is the on
 | --- | --- | --- |
 | Used for | Daily work | Trying it out, development |
 | Kept in | The artifact's database, on every device you sign in on | IndexedDB, in that one browser |
-| Starts with | Nothing. This code never adds posts to it | The made-up posts in `src/data/demo.ts`, once, when the browser has no data yet |
-| After an update | Rows stay as they are | Rows stay as they are. To change the layout, raise the version in `src/data/local.ts` and migrate there |
+| Starts with | Nothing. This code never adds posts to it | The 25 ThinkBridge posts in `src/data/seed.ts`, once, when the browser has no data yet |
+| After an update | Rows stay as they are | Rows stay as they are. The one migration so far (version 1 to 2) removes posts and pages that came from the old demo data, even if they were edited, keeps everything else, and adds the ThinkBridge posts |
 | Cover pictures in a backup | No, they stay with the artifact | Yes |
 | Most rows | 25,000, set by Claude | What the browser allows |
 
@@ -55,7 +55,7 @@ A backup restores in three ways: add what is missing, also let the backup win wh
 
 A `Store` (see `src/data/types.ts`) decides where content lives:
 
-- `src/data/local.ts` uses IndexedDB in the browser. This is the default.
+- `src/data/local.ts` uses IndexedDB in the browser. This is the default. To change its layout, raise the version there and migrate.
 - `src/data/artifact.ts` uses the database of a Claude artifact, which also allows reading numbers from a screenshot and suggesting hooks. It is used when the page runs inside Claude. Claude returns at most 1,000 rows a query, so `src/data/pages.ts` reads bigger collections in windows, and the app says so if any row can't be reached.
 
 To add another backend, implement `Store` and pick it in `src/main.tsx`.
@@ -64,6 +64,6 @@ To add another backend, implement `Store` and pick it in `src/main.tsx`.
 
 This repo is public so the code can be read. No license is granted, so all rights are reserved: please don't copy, change or redistribute it without permission. `"private": true` in `package.json` matches that by keeping it off npm.
 
-Anything committed here can be read by anyone, for good. Demo data is made up, and real posts, numbers and page addresses belong in the app or a backup file, not in this repo.
+Anything committed here can be read by anyone, for good. That includes the 25 real ThinkBridge posts in `src/data/seed.ts`, with their hooks, planned times and notes. The posts in `src/data/demo.ts` are made up. Numbers and all other posts belong in the app or a backup file, not in this repo.
 
 Built with Preact, Vite and parts of D3. The Inter font comes from Fontsource, under the SIL Open Font License 1.1.
