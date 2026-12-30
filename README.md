@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-It opens with made-up demo posts and keeps everything in your browser. There is no account and no server.
+It opens with the ThinkBridge seed posts (the Ohio evening queue and the 20 post batch, posts 11 to 35) and keeps everything in your browser. There is no account and no server. The made-up cooking data in `src/data/demo.ts` is kept as a labelled fallback and is not loaded by default.
 
 ```sh
 npm test        # unit tests
@@ -32,9 +32,9 @@ npm run build   # type check, then write dist/
 | `src/lib` | Stats, number parsing and form rules, all without any interface code |
 | `src/views`, `src/ui` | The other tabs, the detail sheets and the forms |
 
-Content is never part of this repo. A `Store` (see `src/data/types.ts`) decides where it lives:
+Day to day content is not part of this repo. The one exception is the starting seed in `src/data/seed.ts`, so a fresh browser opens on the real ThinkBridge queue instead of demo posts. After that, a `Store` (see `src/data/types.ts`) decides where content lives:
 
-- `src/data/local.ts` uses IndexedDB in the browser. This is the default.
+- `src/data/local.ts` uses IndexedDB in the browser. This is the default, and it loads the seed on first run. A browser still holding the old demo data has only its demo-labelled rows replaced, anything added by hand is kept.
 - `src/data/artifact.ts` uses the database of a Claude artifact, which also allows reading numbers from a screenshot and suggesting hooks. It is used when the page runs inside Claude.
 
 To add another backend, implement `Store` and pick it in `src/main.tsx`.
