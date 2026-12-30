@@ -40,7 +40,7 @@ export function buildModel(posts: Post[], groupOf: (p: Post) => string, sizeOf: 
     const from = byId.get(id), to = byId.get(p.id)!;
     if (from) { links.push({ source: from, target: to, kind: 'inspired' }); from.links++; to.links++; }
   }
-  for (const g of groups.values()) g.r = 5 + Math.sqrt(g.links) * 1.5;
+  for (const g of groups.values()) g.r = 9 + Math.sqrt(g.links) * 3.4;
   return { nodes: [...groups.values(), ...byId.values()], links };
 }
 
@@ -48,8 +48,8 @@ export function buildModel(posts: Post[], groupOf: (p: Post) => string, sizeOf: 
 export function simulate({ nodes, links }: Model, tall: number, f: Forces): Simulation<Node, Link> {
   const pull = 0.05, narrow = Math.min(2.2, Math.max(0.45, tall));
   return forceSimulation<Node, Link>(nodes)
-    .force('link', forceLink<Node, Link>(links).distance((l) => (l.kind === 'group' ? 30 + l.target.r : 90) * f.length).strength((l) => (l.kind === 'group' ? 0.6 : 0.03)))
-    .force('repel', forceManyBody<Node>().strength((n) => (n.post ? -42 : -260) * f.spread).distanceMax(420))
+    .force('link', forceLink<Node, Link>(links).distance((l) => (l.kind === 'group' ? 34 + l.target.r : 110) * f.length).strength((l) => (l.kind === 'group' ? 0.6 : 0.03)))
+    .force('repel', forceManyBody<Node>().strength((n) => (n.post ? -58 : -340) * f.spread).distanceMax(420))
     .force('x', forceX<Node>(0).strength(pull * narrow))
     .force('y', forceY<Node>(0).strength(pull / narrow))
     .force('collide', forceCollide<Node>((n) => n.r + (n.post ? 2.5 : 8)))
