@@ -7,7 +7,7 @@ import { short } from '../lib/text';
 import { sheet, store } from '../state';
 
 const PATHS = {
-  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', filter: 'M4 7h16M7 12h10M10 17h4', close: 'M6 6l12 12M18 6L6 18',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', settings: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5', close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', open: 'M9 5l7 7-7 7', down: 'M6 9l6 6 6-6',
 };
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => (

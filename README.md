@@ -1,10 +1,10 @@
 # contentio
 
-A visual map for planning social media content. Every post is a small cover, gathered into groups by category, page, format or angle. Threads join your posts to the ones that inspired them.
+A visual map for planning social media content. An Obsidian-style graph links every post to its category, page, format or angle, and to the posts that inspired it.
 
-![The map, with demo posts](docs/map.png)
+![The graph, with demo posts](docs/graph.png)
 
-- **Graph:** your posts and the ones you saved, sized by likes. Tap a post to follow its threads, or a group to zoom in.
+- **Graph:** your posts and the ones you saved, sized by likes. Tap a dot to follow its links, drag it to pull the graph around, and zoom in to see names and covers.
 - **Inspiration:** posts and whole pages you like, with their numbers and what to borrow.
 - **Our posts:** a pipeline from idea to posted, and a library of every hook.
 - **What works:** compares results by keyword, category, angle and format, and puts one of your posts next to a top performer.
@@ -28,7 +28,7 @@ npm run build   # type check, then write dist/
 | Folder | What it holds |
 | --- | --- |
 | `src/data` | The data types, demo data, and one file per place that content can be stored |
-| `src/graph` | The layout (packed groups), the canvas drawing, and the graph view |
+| `src/graph` | The force layout, the canvas drawing, and the graph view |
 | `src/lib` | Stats, number parsing and form rules, all without any interface code |
 | `src/views`, `src/ui` | The other tabs, the detail sheets and the forms |
 

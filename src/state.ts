@@ -18,6 +18,7 @@ export const ui = signal({
   tab: 'graph' as Tab,
   groupBy: 'theme' as GroupBy,
   showOutside: true, showOurs: true, showThreads: true, showSkipped: false,
+  nodeSize: 1, spread: 1, length: 1,
   inspiration: 'posts' as 'posts' | 'pages', inspirationSort: 'likes', inspirationTheme: '',
   ours: 'pipeline' as 'pipeline' | 'hooks', hooksFrom: 'all',
   measure: 'commentRate' as MeasureKey, splitBy: 'keyword' as 'keyword' | 'theme' | 'angle' | 'format',
