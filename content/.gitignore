@@ -1,0 +1,4 @@
+kit/fonts/
+batches/*/out/**/*.png
+batches/*/review/
+__pycache__/

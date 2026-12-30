@@ -1,6 +1,6 @@
 node_modules
 dist
 *.local
-# Personal content never belongs in this repo
+# Personal data and exports never belong in this repo. Post production lives in content/.
 /private
 /exports
