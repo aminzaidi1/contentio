@@ -35,6 +35,8 @@ export function Graph() {
     let colors: Palette, frame = 0, built = '', hovered: string | null = null, focus: string | null = null, near = new Set<string>(), fade = 0;
     /** Keeps the whole graph in view while it settles, until someone moves it by hand. */
     let follow = true;
+    /** The post someone searched for. The view stays on it while the graph settles. */
+    let chase: string | null = null;
     let drag: { node: Node; id: number; moved: boolean; x: number; y: number } | null = null, justDragged = false;
 
     const readColors = () => {
@@ -50,8 +52,9 @@ export function Graph() {
       if (!w) return;
       let busy = false;
       if (sim && sim.alpha() > sim.alphaMin()) { sim.tick(); busy = true; }
-      if (follow && model.nodes.length) {
-        const t = fitted(), e = busy ? 0.14 : 0.3, near1 = Math.abs(t.k - view.k) < 0.002 && Math.hypot(t.x - view.x, t.y - view.y) < 0.5;
+      const goal = follow && model.nodes.length ? fitted() : chase ? centred(chase) : null;
+      if (goal) {
+        const t = goal, e = busy ? 0.14 : 0.3, near1 = Math.abs(t.k - view.k) < 0.002 && Math.hypot(t.x - view.x, t.y - view.y) < 0.5;
         if (!near1) { apply(view.k + (t.k - view.k) * e, view.x + (t.x - view.x) * e, view.y + (t.y - view.y) * e); busy = true; }
       }
       const want = selected.peek() ?? hovered;
@@ -67,6 +70,7 @@ export function Graph() {
       if (busy) wake();
     };
 
+    const centred = (id: string) => { const n = model.nodes.find((x) => x.id === id), k = Math.max(view.k, 2.4); return n ? { k, x: w / 2 - n.x * k, y: h * 0.42 - n.y * k } : null; };
     const fitted = () => {
       const xs = model.nodes.map((n) => n.x), ys = model.nodes.map((n) => n.y);
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -90,14 +94,9 @@ export function Graph() {
         if (e.touches && e.touches.length > 1) { letGo(); return true; }
         return !at(...spot(e.touches?.[0] ?? e), e.touches ? 10 : 4);
       })
-      .on('zoom', (e) => { view = { x: e.transform.x, y: e.transform.y, k: e.transform.k }; if (!own) follow = false; wake(); });
+      .on('zoom', (e) => { view = { x: e.transform.x, y: e.transform.y, k: e.transform.k }; if (!own) { follow = false; chase = null; } wake(); });
     const d3el = select(el).call(zoomer).on('dblclick.zoom', null);
     const apply = (k: number, x: number, y: number) => { own = true; d3el.call(zoomer.transform, zoomIdentity.translate(x, y).scale(k)); own = false; };
-    const glide = (k: number, x: number, y: number) => {
-      follow = false;
-      const t = zoomIdentity.translate(x, y).scale(k);
-      if (still()) apply(k, x, y); else d3el.transition().duration(450).call(zoomer.transform, t);
-    };
 
     const build = () => {
       if (!w || !ready.value) return;
@@ -138,7 +137,7 @@ export function Graph() {
       const [px, py] = spot(e);
       if (drag && e.pointerId === drag.id) {
         if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-        drag.moved = true; follow = false;
+        drag.moved = true; follow = false; chase = null;
         drag.node.fx = (px - view.x) / view.k; drag.node.fy = (py - view.y) / view.k;
         sim?.alphaTarget(0.25); if (sim && sim.alpha() < 0.25) sim.alpha(0.25);
         return wake();
@@ -159,9 +158,9 @@ export function Graph() {
     el.addEventListener('pointerleave', leave); el.addEventListener('click', click);
 
     api.current = {
-      fit: () => { follow = true; wake(); },
-      zoomBy: (k) => { follow = false; d3el.transition().duration(200).call(zoomer.scaleBy, k); },
-      pick: (id) => { const n = model.nodes.find((x) => x.id === id); if (!n) return; selected.value = id; const k = Math.max(view.k, 2.4); glide(k, w / 2 - n.x * k, h * 0.42 - n.y * k); },
+      fit: () => { follow = true; chase = null; wake(); },
+      zoomBy: (k) => { follow = false; chase = null; d3el.transition().duration(200).call(zoomer.scaleBy, k); },
+      pick: (id) => { const t = centred(id); if (!t) return; selected.value = id; follow = false; chase = id; if (still()) apply(t.k, t.x, t.y); wake(); },
     };
     readColors();
     const size = new ResizeObserver(() => {

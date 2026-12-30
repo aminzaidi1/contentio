@@ -14,6 +14,8 @@ export const posts = signal<Map<string, Post>>(new Map());
 export const pages = signal<Map<string, Page>>(new Map());
 export const ready = signal(false);
 export const problem = signal('');
+/** Collections the store couldn't hand over in full. */
+export const cutShort = signal<string[]>([]);
 
 /** Everything about where you are in the app. Kept in one object so it can be saved and put back. */
 export const ui = signal({
@@ -35,6 +37,7 @@ export type Sheet =
   | { t: 'page'; id: string }
   | { t: 'edit-post'; id?: string; draft: PostDraft }
   | { t: 'edit-import' }
+  | { t: 'edit-backup' }
   | { t: 'edit-page'; id?: string; fields: Record<string, string> };
 export const sheet = signal<Sheet | null>(null);
 

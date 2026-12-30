@@ -30,7 +30,7 @@ function Pipeline() {
     <>
       {due.length > 0 && !q && <section class="note due"><div><h3>{plural(due.length, 'post')} waiting for numbers</h3><p class="mut">{due[0].title}{numbersDue(due[0], today()) !== 'No numbers yet' && `: ${numbersDue(due[0], today())!.toLowerCase()}`}{due.length > 1 && `, and ${due.length - 1} more`}</p></div><button class="primary" onClick={() => quick(due[0])}>Add numbers</button></section>}
       <div class="flow">{STAGES.map((s) => <button key={s} onClick={() => document.getElementById(anchor(s))?.scrollIntoView({ block: 'start' })}><b>{ourPosts.value.filter((p) => p.status === s).length}</b>{s}</button>)}</div>
-      <input type="search" placeholder="Search our posts" aria-label="Search our posts" value={query.value} onInput={(e) => (query.value = e.currentTarget.value)} />
+      <div class="tools"><input type="search" placeholder="Search our posts" aria-label="Search our posts" value={query.value} onInput={(e) => (query.value = e.currentTarget.value)} /><button onClick={() => (sheet.value = { t: 'edit-backup' })}>Back up or restore</button></div>
       {[...STAGES, ...SKIPPED].map((s) => {
         const rows = list.filter((p) => p.status === s).sort(newest);
         if (!rows.length) return null;

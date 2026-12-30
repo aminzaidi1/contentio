@@ -1,12 +1,13 @@
+import { watchAll, type Query, type Snap } from './pages';
 import type { Collection, Page, Post, Reading, Store } from './types';
 
 /* The Claude artifact runtime: a shared document database, image storage and a model, all behind `claude.use`. */
-interface Snap { id: string; exists: boolean; data(): object | undefined }
 interface Db {
   doc(path: string): { get(): Promise<Snap>; set(d: object): Promise<void>; delete(): Promise<void> };
-  collection(path: string): { limit(n: number): { onSnapshot(next: (s: { docs: Snap[]; empty: boolean; metadata: { fromCache: boolean } }) => void, fail: () => void): () => void } };
+  collection(path: string): Query;
 }
 interface Assets { upload(b: Blob): Promise<{ id: string }> }
+interface Downloads { save(f: { filename: string; data: string }): Promise<unknown> }
 interface Sample { limits(): Promise<{ images?: boolean }>; json(prompt: string, o: object): Promise<unknown> }
 export interface Hot { data?: unknown; ready?(start: (d: unknown) => void): void; snapshot?(f: () => unknown): void }
 declare global {
@@ -21,12 +22,8 @@ export async function artifactStore(): Promise<Store | null> {
   const db = await use<Db>('db');
   if (!db) return null;
   const store: Store = {
-    watch: <T extends Post | Page>(name: Collection, next: (rows: T[]) => void, fail: () => void) =>
-      db.collection(name).limit(1000).onSnapshot((s) => {
-        // An empty cached answer says nothing about what is stored, so wait for the real one.
-        if (s.metadata.fromCache && s.empty) return;
-        next(s.docs.map((d) => ({ ...d.data(), id: d.id }) as T));
-      }, fail),
+    watch: <T extends Post | Page>(name: Collection, next: (rows: T[], complete: boolean) => void, fail: () => void) =>
+      watchAll(db.collection(name), name === 'posts' ? 'title' : 'name', (docs, complete) => next(docs.map((d) => ({ ...d.data(), id: d.id }) as T), complete), fail),
     get: async <T>(name: Collection, id: string) => {
       const s = await db.doc(`${name}/${id}`).get();
       return s.exists ? (structuredClone(s.data()) as T) : null;
@@ -35,10 +32,15 @@ export async function artifactStore(): Promise<Store | null> {
     remove: (name, id) => db.doc(`${name}/${id}`).delete(),
     imageUrl: (id) => (/^[\w-]+$/.test(id) ? `/_blob/${id}` : null),
     upload: null,
+    readImage: null,
+    saveFile: null,
     readScreenshot: null,
     suggestHooks: null,
   };
-  const [assets, sample] = await Promise.all([use<Assets>('assets'), use<Sample>('sample')]);
+  const [assets, sample, downloads] = await Promise.all([use<Assets>('assets'), use<Sample>('sample'), use<Downloads>('downloads')]);
+  if (downloads) {
+    store.saveFile = (filename, data) => downloads.save({ filename, data }).then(() => true, (e) => { if ((e as { code?: string })?.code === 'declined') return false; throw e; });
+  }
   if (assets) store.upload = async (b) => (await assets.upload(b)).id;
   if (sample) {
     store.suggestHooks = async (ask) => {
