@@ -1,15 +1,28 @@
-import { demo } from './demo';
+import { seed } from './seed';
 import type { Collection, Page, Post, Store } from './types';
 
 /* Keeps everything in this browser, so the app runs with no account and no server. */
 const open = () =>
   new Promise<IDBDatabase>((ok, no) => {
-    const r = indexedDB.open('contentio', 1);
-    r.onupgradeneeded = () => {
-      for (const n of ['posts', 'pages', 'images']) r.result.createObjectStore(n);
+    const r = indexedDB.open('contentio', 2);
+    r.onupgradeneeded = (e) => {
+      for (const n of ['posts', 'pages', 'images']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n);
       const t = r.transaction!;
-      for (const { id, ...p } of demo.posts) t.objectStore('posts').put(p, id);
-      for (const { id, ...p } of demo.pages) t.objectStore('pages').put(p, id);
+      // Version 1 seeded made-up demo posts. Replace only rows still labelled as demo data, keep anything the owner added or edited into real use, and add the ThinkBridge seed where it is missing.
+      if (e.oldVersion === 1) {
+        for (const n of ['posts', 'pages'] as const) {
+          const cursor = t.objectStore(n).openCursor();
+          cursor.onsuccess = () => {
+            const c = cursor.result;
+            if (!c) return;
+            const row = c.value as { source?: string; notes?: string };
+            if (row.source === 'Demo data' || row.notes === 'Your own page. Rename it to match yours.' || String(c.key).startsWith('demo.')) c.delete();
+            c.continue();
+          };
+        }
+      }
+      for (const { id, ...p } of seed.posts) t.objectStore('posts').add(p, id).onerror = (ev) => ev.preventDefault();
+      for (const { id, ...p } of seed.pages) t.objectStore('pages').add(p, id).onerror = (ev) => ev.preventDefault();
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);
