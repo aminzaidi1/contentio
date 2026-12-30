@@ -1,0 +1,53 @@
+import { demo } from './demo';
+import type { Collection, Page, Post, Store } from './types';
+
+/* Keeps everything in this browser, so the app runs with no account and no server. */
+const open = () =>
+  new Promise<IDBDatabase>((ok, no) => {
+    const r = indexedDB.open('contentio', 1);
+    r.onupgradeneeded = () => {
+      for (const n of ['posts', 'pages', 'images']) r.result.createObjectStore(n);
+      const t = r.transaction!;
+      for (const { id, ...p } of demo.posts) t.objectStore('posts').put(p, id);
+      for (const { id, ...p } of demo.pages) t.objectStore('pages').put(p, id);
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+const done = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+
+export async function localStore(): Promise<Store> {
+  const db = await open();
+  const at = (n: string, mode: IDBTransactionMode = 'readonly') => db.transaction(n, mode).objectStore(n);
+  const watchers = new Map<Collection, Set<() => void>>();
+  const changed = (n: Collection) => watchers.get(n)?.forEach((f) => f());
+  const urls = new Map<string, string>();
+  return {
+    watch<T extends Post | Page>(name: Collection, next: (rows: T[]) => void, fail: () => void) {
+      const push = async () => {
+        try {
+          const s = at(name);
+          const [ids, rows] = await Promise.all([done(s.getAllKeys()), done(s.getAll())]);
+          next(rows.map((d, i) => ({ ...d, id: String(ids[i]) })));
+        } catch { fail(); }
+      };
+      if (!watchers.has(name)) watchers.set(name, new Set());
+      watchers.get(name)!.add(push);
+      void push();
+      return () => void watchers.get(name)!.delete(push);
+    },
+    get: async <T>(name: Collection, id: string) => ((await done(at(name).get(id))) as T) ?? null,
+    async set(name, id, data) { await done(at(name, 'readwrite').put(data, id)); changed(name); },
+    async remove(name, id) { await done(at(name, 'readwrite').delete(id)); changed(name); },
+    async imageUrl(id) {
+      if (!urls.has(id)) {
+        const b = (await done(at('images').get(id))) as Blob | undefined;
+        if (!b) return null;
+        urls.set(id, URL.createObjectURL(b));
+      }
+      return urls.get(id)!;
+    },
+    async upload(image) { const id = crypto.randomUUID(); await done(at('images', 'readwrite').put(image, id)); return id; },
+    readScreenshot: null,
+  };
+}

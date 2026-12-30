@@ -1,0 +1,55 @@
+import { computed, signal } from '@preact/signals';
+import type { Page, Post, Store } from './data/types';
+import { SKIPPED } from './data/types';
+import type { MeasureKey } from './lib/stats';
+
+export const TABS = [['graph', 'Graph'], ['inspiration', 'Inspiration'], ['ours', 'Our posts'], ['works', 'What works']] as const;
+export type Tab = (typeof TABS)[number][0];
+export type GroupBy = 'theme' | 'page' | 'format' | 'angle';
+
+export const store = signal<Store | null>(null);
+export const posts = signal<Map<string, Post>>(new Map());
+export const pages = signal<Map<string, Page>>(new Map());
+export const ready = signal(false);
+export const problem = signal('');
+
+/** Everything about where you are in the app. Kept in one object so it can be saved and put back. */
+export const ui = signal({
+  tab: 'graph' as Tab,
+  groupBy: 'theme' as GroupBy,
+  showOutside: true, showOurs: true, showThreads: true, showSkipped: false,
+  inspiration: 'posts' as 'posts' | 'pages', inspirationSort: 'likes', inspirationTheme: '',
+  ours: 'pipeline' as 'pipeline' | 'hooks', hooksFrom: 'all',
+  measure: 'commentRate' as MeasureKey, splitBy: 'keyword' as 'keyword' | 'theme' | 'angle' | 'format',
+  compareOurs: '', compareOutside: '',
+});
+export const setUi = (patch: Partial<typeof ui.value>) => { ui.value = { ...ui.value, ...patch }; };
+
+export interface PostDraft { kind: Post['kind']; fields: Record<string, string>; inspiredBy: string[]; image?: string }
+export type Sheet =
+  | { t: 'post'; id: string }
+  | { t: 'page'; id: string }
+  | { t: 'edit-post'; id?: string; draft: PostDraft }
+  | { t: 'edit-page'; id?: string; fields: Record<string, string> };
+export const sheet = signal<Sheet | null>(null);
+
+export const toast = signal<{ text: string; undo?: () => void } | null>(null);
+let toastTimer = 0;
+export function say(text: string, undo?: () => void) {
+  toast.value = { text, undo };
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toast.value = null), undo ? 8000 : 4000);
+}
+export const sayFailed = (e: unknown) =>
+  say((e as { code?: string })?.code === 'quota_exceeded' ? 'Storage is full, so this was not saved.' : 'That did not save. Check your connection and try again.');
+
+export const allPosts = computed(() => [...posts.value.values()]);
+export const ourPosts = computed(() => allPosts.value.filter((p) => p.kind === 'ours'));
+export const outsidePosts = computed(() => allPosts.value.filter((p) => p.kind !== 'ours'));
+export const ownPageId = computed(() => [...pages.value.values()].find((p) => p.kind === 'ours')?.id ?? 'me');
+
+export const isSkipped = (p: Post) => (SKIPPED as readonly string[]).includes(p.status ?? '');
+export const pageName = (id?: string) => pages.value.get(id ?? '')?.name || (id ? '@' + id : 'Unknown page');
+export const ledTo = (id: string) => allPosts.value.filter((p) => p.inspiredBy?.includes(id));
+export const known = (key: 'theme' | 'angle') => [...new Set(allPosts.value.map((p) => p[key]).filter((x): x is string => !!x))].sort();
+export const groupOf = (p: Post, by: GroupBy) => (by === 'page' ? pageName(p.page) : p[by] || { theme: 'No category', format: 'No format yet', angle: 'No angle yet' }[by]);
