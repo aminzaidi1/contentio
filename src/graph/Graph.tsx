@@ -118,7 +118,7 @@ export function Graph() {
       const measure = MEASURES[s.sizeBy], sizeOf = postSizes(shown, (p) => measure.of(p, pages.value.get(p.page ?? '')), s.sizeBy.endsWith('Rate'));
       const shape = [s.groupBy, s.sizeBy, s.showThreads, s.spread, s.length, Math.round((region.h / region.w) * 4), shown.map((p) => [p.id, groupOf(p, s.groupBy), sizeOf(p), p.inspiredBy].join('|'))].join('~');
       if (shape === built) { const by = new Map(shown.map((p) => [p.id, p])); for (const n of model.nodes) if (n.post) n.post = by.get(n.id)!; return wake(); }
-      const first = !built;
+      const first = !model.nodes.length;
       built = shape;
       model = buildModel(s.showThreads ? shown : shown.map((p) => ({ ...p, inspiredBy: undefined })), (p) => groupOf(p, s.groupBy), sizeOf, new Map(model.nodes.map((n) => [n.id, n])));
       sim = simulate(model, region.h / region.w, s);
@@ -126,7 +126,7 @@ export function Graph() {
       if (selected.peek() && !model.nodes.some((n) => n.id === selected.peek())) selected.value = null;
       // The first drawing opens partly settled and finishes in view. Reduced motion skips straight to the end.
       if (still()) { sim.tick(300); sim.alpha(0); } else if (first) sim.tick(45); else sim.alpha(0.6);
-      if (first || still()) { const t = fitted(); apply(t.k, t.x, t.y); }
+      if (model.nodes.length && (first || still())) { const t = fitted(); apply(t.k, t.x, t.y); }
       follow = true;
       wake();
     };
