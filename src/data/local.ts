@@ -23,12 +23,12 @@ export async function localStore(): Promise<Store> {
   const changed = (n: Collection) => watchers.get(n)?.forEach((f) => f());
   const urls = new Map<string, string>();
   return {
-    watch<T extends Post | Page>(name: Collection, next: (rows: T[]) => void, fail: () => void) {
+    watch<T extends Post | Page>(name: Collection, next: (rows: T[], complete: boolean) => void, fail: () => void) {
       const push = async () => {
         try {
           const s = at(name);
           const [ids, rows] = await Promise.all([done(s.getAllKeys()), done(s.getAll())]);
-          next(rows.map((d, i) => ({ ...d, id: String(ids[i]) })));
+          next(rows.map((d, i) => ({ ...d, id: String(ids[i]) })), true);
         } catch { fail(); }
       };
       if (!watchers.has(name)) watchers.set(name, new Set());
@@ -47,7 +47,14 @@ export async function localStore(): Promise<Store> {
       }
       return urls.get(id)!;
     },
-    async upload(image) { const id = crypto.randomUUID(); await done(at('images', 'readwrite').put(image, id)); return id; },
+    async upload(image, id = crypto.randomUUID()) { await done(at('images', 'readwrite').put(image, id)); return id; },
+    readImage: async (id) => ((await done(at('images').get(id))) as Blob | undefined) ?? null,
+    async saveFile(name, text) {
+      const url = URL.createObjectURL(new Blob([text])), a = Object.assign(document.createElement('a'), { href: url, download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      return true;
+    },
     readScreenshot: null,
     suggestHooks: null,
   };

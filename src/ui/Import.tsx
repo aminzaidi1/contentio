@@ -9,10 +9,11 @@ import { Segmented, Select } from './bits';
 import { SheetFrame } from './Sheets';
 
 const TOOL = 'https://github.com/andreadorizza/open-feed-sorter';
+const MOST = 300;
 type Choice = { row: Imported; to: string }; // `to` is 'new', 'skip', or the id of the post to update.
 
 export function ImportSheet() {
-  const [list, setList] = useState<Choice[] | null>(null), [kind, setKind] = useState<Post['kind']>('outside'), [theme, setTheme] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [list, setList] = useState<Choice[] | null>(null), [kind, setKind] = useState<Post['kind']>('outside'), [theme, setTheme] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [total, setTotal] = useState(0);
   const own = pages.value.get(ownPageId.value);
   const sort = (rows: Imported[], k: Post['kind']): Choice[] => rows.map((row, i) => ({ row, to: findByLink(allPosts.value.filter((p) => p.kind === k), row.link)?.id ?? (k === 'outside' && i < 10 ? 'new' : 'skip') }));
   const open = async (file?: File) => {
@@ -20,7 +21,7 @@ export function ImportSheet() {
     setError('');
     try {
       const rows = readExport(await file.text()).sort(byResult), k = own?.handle && rows[0].page === own.handle ? 'ours' : 'outside';
-      if (rows.length > 300) rows.length = 300;
+      setTotal(rows.length); if (rows.length > MOST) rows.length = MOST;
       setKind(k); setList(sort(rows, k));
     } catch (e) { setError((e as Error).message); }
   };
@@ -66,7 +67,7 @@ export function ImportSheet() {
         </>}
         {list && <>
           <div class="field">Whose posts are these?<Segmented label="Whose posts are these?" value={kind} options={[['outside', 'Someone else’s'], ['ours', 'Ours']]} onChange={(k) => { setKind(k); setList(sort(list.map((c) => c.row), k)); }} /></div>
-          <p class="mut">{kind === 'ours' ? 'For each row, pick the post it belongs to, or add it as a new one.' : 'The top 10 are ticked. Posts you already saved get their numbers updated.'}</p>
+          <p class="mut">{kind === 'ours' ? 'For each row, pick the post it belongs to, or add it as a new one.' : 'The top 10 are ticked. Posts you already saved get their numbers updated.'}{total > MOST && ` This file has ${total} posts. Only the best ${MOST} are listed.`}</p>
           {kind !== 'ours' && <label class="field">Category for new posts<input list="import-themes" value={theme} placeholder="Optional, you can set it later" onInput={(e) => setTheme(e.currentTarget.value.trim())} /><datalist id="import-themes">{known('theme').map((x) => <option key={x} value={x} />)}</datalist></label>}
           <div class="rows">{list.map(({ row, to }, i) => {
             const facts = [row.outlier != null && `${row.outlier}x usual`, row.stats.likes != null && `${short(row.stats.likes)} likes`, row.stats.views != null && `${short(row.stats.views)} views`, row.stats.comments != null && `${short(row.stats.comments)} comments`, niceDate(row.postedOn)].filter(Boolean).join(', ');

@@ -1,3 +1,5 @@
+/*! Inter, copyright The Inter Project Authors, SIL Open Font License 1.1, https://openfontlicense.org */
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2'); }
 :root {
   /* The greys and the violet follow Obsidian's default theme. */
   color-scheme: light dark;
@@ -234,3 +236,7 @@ fieldset .cols { margin-top: 10px; }
 .option { width: 100%; text-align: left; font-weight: 400; }
 .option[aria-pressed='true'] { border-color: var(--accent); }
 .menu .field { font-weight: 400; color: var(--mut); padding: 4px 0; }
+
+.cut { padding: 8px 16px; font-size: 14px; background: var(--soft); border-bottom: 1px solid var(--line); }
+.part { display: grid; gap: 10px; }
+.tools > button { flex: 0 0 auto; }

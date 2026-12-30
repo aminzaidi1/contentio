@@ -9,6 +9,7 @@ import { Cover, Dot, Row } from './bits';
 import { draftOf } from './draft';
 import { EditPage, EditPost } from './Forms';
 import { ImportSheet } from './Import';
+import { BackupSheet } from './Backup';
 
 export function Sheets() {
   const s = sheet.value, dialog = useRef<HTMLDialogElement>(null);
@@ -25,6 +26,7 @@ export function Sheets() {
       {s?.t === 'page' && pages.value.get(s.id) && <PageSheet key={s.id} page={pages.value.get(s.id)!} />}
       {s?.t === 'edit-post' && <EditPost key={s.id ?? 'new'} id={s.id} draft={s.draft} />}
       {s?.t === 'edit-import' && <ImportSheet />}
+      {s?.t === 'edit-backup' && <BackupSheet />}
       {s?.t === 'edit-page' && <EditPage key={s.id ?? 'new'} id={s.id} fields={s.fields} />}
     </dialog>
   );

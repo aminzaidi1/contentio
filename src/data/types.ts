@@ -69,13 +69,18 @@ export interface HookAsk { title: string; theme?: string; angle?: string; notes?
 
 /** Where content lives. Add a backend by implementing this. */
 export interface Store {
-  watch<T extends Post | Page>(name: Collection, next: (rows: T[]) => void, fail: () => void): () => void;
+  /** `complete` is false when the backend couldn't hand over every row. */
+  watch<T extends Post | Page>(name: Collection, next: (rows: T[], complete: boolean) => void, fail: () => void): () => void;
   get<T>(name: Collection, id: string): Promise<T | null>;
   set(name: Collection, id: string, data: object): Promise<void>;
   remove(name: Collection, id: string): Promise<void>;
   imageUrl(id: string): Promise<string | null> | string | null;
-  /** Null when this backend can't keep images. */
-  upload: ((image: Blob) => Promise<string>) | null;
+  /** Returns the image's id. A backend that can choose its ids uses the one it is given. Null when this backend can't keep images. */
+  upload: ((image: Blob, id?: string) => Promise<string>) | null;
+  /** Reads an image back for a backup. Null when this backend can't. */
+  readImage: ((id: string) => Promise<Blob | null>) | null;
+  /** Hands a file to the person. False when they turned it down. Null when files can't be saved here. */
+  saveFile: ((name: string, text: string) => Promise<boolean>) | null;
   /** Writes new hooks for a post, learning from ones that did well. Null when no model is available. */
   suggestHooks: ((ask: HookAsk) => Promise<string[]>) | null;
   /** Null when no model is available to read screenshots. */
