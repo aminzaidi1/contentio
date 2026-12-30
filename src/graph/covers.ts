@@ -20,6 +20,9 @@ export function cover(post: Post, redraw: () => void): HTMLCanvasElement | null 
     c.width = c.height = SIZE;
     const side = Math.min(image.naturalWidth, image.naturalHeight);
     c.getContext('2d')!.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) * 0.25, side, side, 0, 0, SIZE, SIZE);
+    // Grey, to sit with the rest of the graph. The post itself opens in full colour.
+    const g = c.getContext('2d')!;
+    g.globalCompositeOperation = 'saturation'; g.fillStyle = '#000'; g.fillRect(0, 0, SIZE, SIZE);
     discs.set(id, c);
     redraw();
   })();

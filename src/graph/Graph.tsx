@@ -3,15 +3,15 @@ import type { Simulation } from 'd3-force';
 import { select } from 'd3-selection';
 import 'd3-transition';
 import { zoom, zoomIdentity } from 'd3-zoom';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { Post } from '../data/types';
 import { MEASURES, type MeasureKey } from '../lib/stats';
-import { plural } from '../lib/text';
+import { full, plural, short } from '../lib/text';
 import { allPosts, groupOf, isSkipped, ledTo, pageName, pages, problem, ready, setUi, sheet, ui, type GroupBy } from '../state';
 import { Cover, Dot, Icon, Numbers, Select } from '../ui/bits';
 import { cover } from './covers';
 import { buildModel, postSizes, simulate, type Link, type Model, type Node } from './model';
-import { paint, scaleAt, type Palette } from './paint';
+import { paint, scaleAt, type Region } from './paint';
 
 const DONE = ['Ready to post', 'Posted'];
 const isFaint = (p: Post) => p.kind === 'ours' && !DONE.includes(p.status ?? '');
@@ -22,7 +22,8 @@ const DEFAULTS = { nodeSize: 1, spread: 1, length: 1 };
 
 export function Graph() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const api = useRef<{ fit(): void; zoomBy(k: number): void; pick(id: string): void }>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const api = useRef<{ measure(): void; fit(): void; zoomBy(k: number): void; pick(id: string): void }>(null);
   const selected = useSignal<string | null>(null);
   const query = useSignal('');
   const searching = useSignal(false);
@@ -32,23 +33,35 @@ export function Graph() {
   useEffect(() => {
     const el = canvas.current!, c = el.getContext('2d')!, box = el.parentElement!;
     let w = 0, h = 0, view = { x: 0, y: 0, k: 1 }, model: Model = { nodes: [], links: [] }, sim: Simulation<Node, Link> | null = null;
-    let colors: Palette, frame = 0, built = '', hovered: string | null = null, focus: string | null = null, near = new Set<string>(), fade = 0;
+    let region: Region = { w: 0, h: 0 }, leads: Parameters<typeof paint>[1]['leads'] = null, clock = 0, before = 0;
+    let frame = 0, built = '', hovered: string | null = null, focus: string | null = null, near = new Set<string>(), fade = 0;
     /** Keeps the whole graph in view while it settles, until someone moves it by hand. */
     let follow = true;
     /** The post someone searched for. The view stays on it while the graph settles. */
     let chase: string | null = null;
     let drag: { node: Node; id: number; moved: boolean; x: number; y: number } | null = null, justDragged = false;
 
-    const readColors = () => {
-      const probe = document.createElement('i');
-      el.after(probe);
-      const get = (n: string) => { probe.style.color = `var(--${n})`; return getComputedStyle(probe).color; };
-      colors = { bg: get('bg'), ink: get('ink'), mut: get('mut'), node: get('node'), line: get('edge'), ours: get('ours'), out: get('out'), accent: get('accent') };
-      probe.remove();
+    /** Something is always moving, unless the person asked for less motion or can't see the graph. */
+    const alive = () => ui.peek().motion && !still() && !document.hidden && ui.peek().tab === 'graph' && !sheet.peek();
+    /** Finds the readout, which takes the bottom of a phone and the right side of a wide screen, and where its rows are. */
+    const measure = () => {
+      const b = el.getBoundingClientRect(), panel = log.current?.getBoundingClientRect();
+      if (!b.width) return;
+      const beside = !!panel && panel.width < b.width * 0.8;
+      const next = !panel ? { w, h } : beside ? { w: panel.left - b.left, h } : { w, h: panel.top - b.top };
+      const rows = [...(log.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].map((e) => ({ id: e.dataset.id!, r: e.getBoundingClientRect() })).filter((x) => panel && x.r.top + x.r.height / 2 > panel.top + 30 && x.r.top + x.r.height / 2 < panel.bottom - 6);
+      leads = panel && rows.length ? { ids: rows.map((x) => x.id), to: beside ? [next.w, h * 0.42] : [w - 14, next.h], rows: rows.map((x) => [beside ? x.r.left - b.left - 4 : x.r.right - b.left + 4, x.r.top + x.r.height / 2 - b.top]) } : null;
+      if (next.w !== region.w || next.h !== region.h) { region = next; build(); }
+      wake();
     };
     const wake = () => { if (!frame) frame = requestAnimationFrame(step); };
-    const step = () => {
+    const step = (now: number) => {
       frame = 0;
+      const moving = alive();
+      // Slow movement needs only half the frames a screen can show.
+      if (moving && now - before < 28 && !(sim && sim.alpha() > sim.alphaMin()) && !drag) { wake(); return; }
+      if (moving) clock += Math.min(0.1, (now - before) / 1000);
+      before = now;
       if (!w) return;
       let busy = false;
       if (sim && sim.alpha() > sim.alphaMin()) { sim.tick(); busy = true; }
@@ -66,22 +79,22 @@ export function Graph() {
       if (fade !== to) { fade = still() ? to : to ? Math.min(1, fade + 0.12) : Math.max(0, fade - 0.12); busy = true; }
       if (!fade && !want) focus = null;
       const q = query.peek().trim().toLowerCase(), hit = matching(q);
-      paint(c, { w, h, dpr: devicePixelRatio || 1, view, ...model, colors, focus, near, fade, matches: q ? new Set(model.nodes.filter((n) => n.post && hit(n.post)).map((n) => n.id)) : null, nodeSize: ui.peek().nodeSize, isFaint, cover: (p) => cover(p, wake) });
-      if (busy) wake();
+      paint(c, { w, h, dpr: Math.min(2, devicePixelRatio || 1), region, time: clock, leads, view, ...model, focus, near, fade, matches: q ? new Set(model.nodes.filter((n) => n.post && hit(n.post)).map((n) => n.id)) : null, nodeSize: ui.peek().nodeSize, isFaint, cover: (p) => cover(p, wake) });
+      if (busy || moving) wake();
     };
 
-    const centred = (id: string) => { const n = model.nodes.find((x) => x.id === id), k = Math.max(view.k, 2.4); return n ? { k, x: w / 2 - n.x * k, y: h * 0.42 - n.y * k } : null; };
+    const centred = (id: string) => { const n = model.nodes.find((x) => x.id === id), k = Math.max(view.k, 2.4); return n ? { k, x: region.w / 2 - n.x * k, y: region.h * 0.5 - n.y * k } : null; };
     const fitted = () => {
       const xs = model.nodes.map((n) => n.x), ys = model.nodes.map((n) => n.y);
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      const side = w < 600 ? 34 : 70, top = 76, bottom = 40;
-      const k = Math.min(2, (w - side * 2) / (x1 - x0 || 1), (h - top - bottom) / (y1 - y0 || 1));
-      return { k, x: w / 2 - ((x0 + x1) / 2) * k, y: top + (h - top - bottom) / 2 - ((y0 + y1) / 2) * k };
+      const side = region.w < 600 ? 34 : 70, top = 76, bottom = 46;
+      const k = Math.min(2, (region.w - side * 2) / (x1 - x0 || 1), (region.h - top - bottom) / (y1 - y0 || 1));
+      return { k, x: region.w / 2 - ((x0 + x1) / 2) * k, y: top + (region.h - top - bottom) / 2 - ((y0 + y1) / 2) * k };
     };
     const at = (px: number, py: number, slack: number) => {
       const size = scaleAt(view.k) * ui.peek().nodeSize;
       let best: Node | null = null, d = slack;
-      for (const n of model.nodes) { const e = Math.hypot(n.x * view.k + view.x - px, n.y * view.k + view.y - py) - n.r * size; if (e < d) { d = e; best = n; } }
+      for (const n of model.nodes) { const e = Math.hypot(n.x * view.k + view.x - px, n.y * view.k + view.y - py) - n.r * size * (n.post ? 1 : 0.8); if (e < d) { d = e; best = n; } }
       return best;
     };
     const spot = (e: { clientX: number; clientY: number }) => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] as const; };
@@ -99,21 +112,21 @@ export function Graph() {
     const apply = (k: number, x: number, y: number) => { own = true; d3el.call(zoomer.transform, zoomIdentity.translate(x, y).scale(k)); own = false; };
 
     const build = () => {
-      if (!w || !ready.value) return;
+      if (!region.w || !ready.value) return;
       const s = ui.value;
       const shown = allPosts.value.filter((p) => (p.kind === 'ours' ? s.showOurs && (s.showSkipped || !isSkipped(p)) : s.showOutside));
       const measure = MEASURES[s.sizeBy], sizeOf = postSizes(shown, (p) => measure.of(p, pages.value.get(p.page ?? '')), s.sizeBy.endsWith('Rate'));
-      const shape = [s.groupBy, s.sizeBy, s.showThreads, s.spread, s.length, Math.round((h / w) * 4), shown.map((p) => [p.id, groupOf(p, s.groupBy), sizeOf(p), p.inspiredBy].join('|'))].join('~');
+      const shape = [s.groupBy, s.sizeBy, s.showThreads, s.spread, s.length, Math.round((region.h / region.w) * 4), shown.map((p) => [p.id, groupOf(p, s.groupBy), sizeOf(p), p.inspiredBy].join('|'))].join('~');
       if (shape === built) { const by = new Map(shown.map((p) => [p.id, p])); for (const n of model.nodes) if (n.post) n.post = by.get(n.id)!; return wake(); }
-      const first = !built;
+      const first = !model.nodes.length;
       built = shape;
       model = buildModel(s.showThreads ? shown : shown.map((p) => ({ ...p, inspiredBy: undefined })), (p) => groupOf(p, s.groupBy), sizeOf, new Map(model.nodes.map((n) => [n.id, n])));
-      sim = simulate(model, h / w, s);
+      sim = simulate(model, region.h / region.w, s);
       focus = null;
       if (selected.peek() && !model.nodes.some((n) => n.id === selected.peek())) selected.value = null;
       // The first drawing opens partly settled and finishes in view. Reduced motion skips straight to the end.
       if (still()) { sim.tick(300); sim.alpha(0); } else if (first) sim.tick(45); else sim.alpha(0.6);
-      if (first || still()) { const t = fitted(); apply(t.k, t.x, t.y); }
+      if (model.nodes.length && (first || still())) { const t = fitted(); apply(t.k, t.x, t.y); }
       follow = true;
       wake();
     };
@@ -158,25 +171,22 @@ export function Graph() {
     el.addEventListener('pointerleave', leave); el.addEventListener('click', click);
 
     api.current = {
+      measure,
       fit: () => { follow = true; chase = null; wake(); },
-      zoomBy: (k) => { follow = false; chase = null; d3el.transition().duration(200).call(zoomer.scaleBy, k); },
+      zoomBy: (k) => { follow = false; chase = null; d3el.transition().duration(200).call(zoomer.scaleBy, k, [region.w / 2, region.h / 2]); },
       pick: (id) => { const t = centred(id); if (!t) return; selected.value = id; follow = false; chase = id; if (still()) apply(t.k, t.x, t.y); wake(); },
     };
-    readColors();
     const size = new ResizeObserver(() => {
-      const b = box.getBoundingClientRect(), r = devicePixelRatio || 1;
+      const b = box.getBoundingClientRect(), r = Math.min(2, devicePixelRatio || 1);
       if (!b.width || (b.width === w && b.height === h)) return;
       w = b.width; h = b.height; el.width = w * r; el.height = h * r;
-      build(); wake();
+      measure(); wake();
     });
     size.observe(box);
-    const theme = () => { readColors(); wake(); };
-    const watch = new MutationObserver(theme), scheme = matchMedia('(prefers-color-scheme: dark)');
-    watch.observe(document.documentElement, { attributes: true });
-    scheme.addEventListener('change', theme);
+    document.addEventListener('visibilitychange', wake);
     void document.fonts?.ready.then(wake);
-    const stops = [ui.subscribe(build), allPosts.subscribe(build), pages.subscribe(build), ready.subscribe(build), selected.subscribe(wake), query.subscribe(wake)];
-    return () => { stops.forEach((f) => f()); size.disconnect(); watch.disconnect(); scheme.removeEventListener('change', theme); cancelAnimationFrame(frame); };
+    const stops = [ui.subscribe(build), allPosts.subscribe(build), pages.subscribe(build), ready.subscribe(build), selected.subscribe(wake), query.subscribe(wake), sheet.subscribe(wake)];
+    return () => { stops.forEach((f) => f()); size.disconnect(); document.removeEventListener('visibilitychange', wake); cancelAnimationFrame(frame); };
   }, []);
 
   const id = selected.value, post = id ? allPosts.value.find((p) => p.id === id) : undefined;
@@ -185,8 +195,16 @@ export function Graph() {
   const groupPage = u.groupBy === 'page' ? members[0]?.page : undefined;
   const q = query.value.trim().toLowerCase();
   const found = q ? allPosts.value.filter((p) => (!isSkipped(p) || u.showSkipped) && matching(q)(p)) : [];
+  const measure = MEASURES[u.sizeBy], valueOf = (p: Post) => measure.of(p, pages.value.get(p.page ?? ''));
+  const visible = (p: Post) => (p.kind === 'ours' ? u.showOurs && (u.showSkipped || !isSkipped(p)) : u.showOutside);
+  const best = (list: Post[]) => [...list].sort((a, b) => (valueOf(b) ?? -1) - (valueOf(a) ?? -1) || (b.postNo ?? '').localeCompare(a.postNo ?? ''));
+  const linked = post ? [...(post.inspiredBy ?? []).map((i) => allPosts.value.find((p) => p.id === i)).filter((p): p is Post => !!p), ...ledTo(post.id)] : [];
+  const listed = !u.list && !id ? [] : post ? linked.filter(visible) : best(group != null ? members.filter(visible) : allPosts.value.filter(visible)).slice(0, 60);
+  const showLog = ready.value && !problem.value && allPosts.value.length > 0 && (u.list || !!id);
+  useLayoutEffect(() => { api.current?.measure(); });
+  useEffect(() => { log.current?.scrollTo(0, 0); }, [id]);
   const closeSearch = () => { searching.value = false; query.value = ''; };
-  const toggle = (k: 'showOutside' | 'showOurs' | 'showThreads' | 'showSkipped', label: string, mark?: string) => (
+  const toggle = (k: 'showOutside' | 'showOurs' | 'showThreads' | 'showSkipped' | 'list' | 'motion', label: string, mark?: string) => (
     <label class="switch"><span>{mark && <i class={mark} />}{label}</span><input type="checkbox" role="switch" checked={u[k]} onChange={(e) => setUi({ [k]: e.currentTarget.checked })} /></label>
   );
   const slider = (k: keyof typeof DEFAULTS, label: string, min: number, max: number) => (
@@ -194,7 +212,7 @@ export function Graph() {
   );
 
   return (
-    <div class="stage">
+    <div class={showLog ? 'stage split' : 'stage'}>
       <canvas ref={canvas} role="img" aria-label="Graph of posts linked to their groups. The Inspiration and Our posts tabs list the same posts." />
       {problem.value ? <p class="stage-note">{problem.value}</p> : !ready.value ? <p class="stage-note">Loading your posts…</p> : !allPosts.value.length ? <p class="stage-note">Nothing here yet. Add a post to start the graph.</p> : null}
       <div class="float controls">
@@ -218,9 +236,10 @@ export function Graph() {
           <h3>Show</h3>
           {toggle('showOutside', 'Saved posts', 'dot')}{toggle('showOurs', 'Our posts', 'dot ours')}{toggle('showThreads', 'Inspired-by links')}{toggle('showSkipped', 'Skipped ideas')}
           <h3>Display</h3>
-          <Select showLabel label="Bigger dots mean more" value={u.sizeBy} options={Object.entries(MEASURES).map(([k, m]) => [k, m.label])} onChange={(v) => setUi({ sizeBy: v as MeasureKey })} />
-          {slider('nodeSize', 'Dot size', 0.6, 2)}{slider('spread', 'Spread', 0.3, 3)}{slider('length', 'Link length', 0.5, 3)}
-          <p class="mut">Faint dots are not ready to post yet. The smallest ones may have no number for this.</p>
+          {toggle('list', 'List beside the graph')}{toggle('motion', 'Movement')}
+          <Select showLabel label="Bigger squares mean more" value={u.sizeBy} options={Object.entries(MEASURES).map(([k, m]) => [k, m.label])} onChange={(v) => setUi({ sizeBy: v as MeasureKey })} />
+          {slider('nodeSize', 'Square size', 0.6, 2)}{slider('spread', 'Spread', 0.3, 3)}{slider('length', 'Link length', 0.5, 3)}
+          <p class="mut">Faint squares are not ready to post yet. The smallest ones may have no number for this.</p>
           <button class="link" onClick={() => setUi(DEFAULTS)}>Restore default display</button>
         </div>
       )}
@@ -229,21 +248,25 @@ export function Graph() {
         <button class="icon desk" aria-label="Zoom out" onClick={() => api.current!.zoomBy(1 / 1.6)}><Icon name="minus" /></button>
         <button class="icon" aria-label="Show the whole graph" onClick={() => api.current!.fit()}><Icon name="fit" /></button>
       </div>
-      {post && (
-        <button class="glass peek" onClick={() => (sheet.value = { t: 'post', id: post.id })}>
-          <Cover post={post} />
-          <span>
-            <span class="who"><Dot post={post} />{post.kind === 'ours' ? post.status : pageName(post.page)}</span>
-            <b>{post.title}</b>
-            {post.stats ? <Numbers post={post} max={3} /> : post.kind === 'ours' && <span class="mut">No numbers yet</span>}
-            {ledTo(post.id).length > 0 && <span class="mut">Led to {plural(ledTo(post.id).length, 'post')} of ours</span>}
-          </span>
-          <Icon name="open" />
-        </button>
-      )}
-      {group != null && (
-        <div class="glass peek plain"><span><b>{group}</b><span class="mut">{[['outside', 'saved'], ['ours', 'ours']].map(([k, l]) => [members.filter((p) => p.kind === k).length, l] as const).filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(', ')}</span></span>
-          {groupPage && pages.value.has(groupPage) && <button onClick={() => (sheet.value = { t: 'page', id: groupPage })}>Open page</button>}</div>
+      {showLog && (
+        <div class="log" ref={log} onScroll={() => api.current?.measure()}>
+          {post ? (
+            <button class="peek" data-id={post.id} onClick={() => (sheet.value = { t: 'post', id: post.id })}>
+              {post.image && <Cover post={post} />}
+              <span>
+                <b>{post.title}</b>
+                <span class="who"><Dot post={post} />{post.kind === 'ours' ? post.status : pageName(post.page)}</span>
+                {post.stats ? <Numbers post={post} max={3} /> : post.kind === 'ours' && <span class="mut">No numbers yet</span>}
+              </span>
+              <Icon name="open" />
+            </button>
+          ) : group != null ? (
+            <div class="logtop"><b class="lit">{group}</b><span class="mut">{[['outside', 'saved'], ['ours', 'ours']].map(([k, l]) => [members.filter((p) => p.kind === k).length, l] as const).filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(', ')}</span>
+              {groupPage && pages.value.has(groupPage) && <button onClick={() => (sheet.value = { t: 'page', id: groupPage })}>Open page</button>}</div>
+          ) : <div class="logtop"><b>{listed.some((p) => valueOf(p) != null) ? measure.label : 'Posts'}</b><span class="mut">{plural(allPosts.value.filter(visible).length, 'post')}</span></div>}
+          {post && listed.length > 0 && <p class="mut">{[post.inspiredBy?.length && 'Inspired by', ledTo(post.id).length && `Led to ${plural(ledTo(post.id).length, 'post')} of ours`].filter(Boolean).join('. ')}</p>}
+          {listed.map((p) => { const v = valueOf(p); return <button class={isFaint(p) ? 'line faint' : 'line'} key={p.id} data-id={p.id} onClick={() => api.current!.pick(p.id)}><Dot post={p} /><span>{p.title}</span><span>{v == null ? '' : u.sizeBy.endsWith('Rate') ? full(v) : short(v)}</span></button>; })}
+        </div>
       )}
     </div>
   );

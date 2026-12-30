@@ -19,14 +19,37 @@ async function find(page: Page, title: string) {
 test('finds a post in the graph, and lets go of it and takes it again with a tap', async ({ page }) => {
   await page.goto('/');
   await find(page, 'Data scientist map');
-  const peek = page.locator('.peek'), box = (await page.locator('canvas').boundingBox())!;
+  const peek = page.locator('.peek'), stage = (await page.locator('canvas').boundingBox())!, list = (await page.locator('.log').boundingBox())!;
+  // The graph has the space that the list leaves free: above it on a phone, left of it on a computer.
+  const wide = list.width < stage.width, middle = [stage.x + (wide ? list.x - stage.x : stage.width) / 2, stage.y + (wide ? stage.height : list.y - stage.y) / 2] as const;
   await expect(peek).toContainText('Data scientist map');
   await page.waitForTimeout(1200); // The view glides to the post.
-  const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.42);
+  const tap = () => page.mouse.click(...middle);
   await tap(); await expect(peek).toBeHidden();
   await tap(); await expect(peek).toContainText('Data scientist map');
   await peek.click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Data scientist map' })).toBeVisible();
+});
+
+test('draws the first post added to an empty graph', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.log')).toBeVisible();
+  await page.evaluate(() => new Promise<void>((ok, no) => {
+    const r = indexedDB.open('contentio');
+    r.onsuccess = () => { const t = r.result.transaction('posts', 'readwrite'); t.objectStore('posts').clear(); t.oncomplete = () => { r.result.close(); ok(); }; };
+    r.onerror = () => no(r.error);
+  }));
+  await page.reload();
+  await expect(page.getByText('Nothing here yet')).toBeVisible();
+  // The top left, which the list and its lines never reach.
+  const lit = () => page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width * 0.6, c.height * 0.55).data.filter((v, i) => i % 4 === 0 && v > 200).length);
+  expect(await lit()).toBe(0);
+  await page.getByRole('button', { name: 'Add a post' }).first().click();
+  await page.locator('[name=title]').fill('First of all');
+  await page.locator('[name=page]').fill('@Some.Page');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.toast')).toContainText('Added');
+  await expect.poll(lit).toBeGreaterThan(100);
 });
 
 test('adds a post, changes it, and still has it after a reload', async ({ page }) => {
@@ -147,5 +170,5 @@ test('draws with its own font inside a sandboxed frame', async ({ page }) => {
   await page.goto('/frame');
   const app = page.frameLocator('iframe');
   await expect(app.getByRole('heading', { name: 'Content graph' })).toBeVisible();
-  expect(await app.locator('body').evaluate(async () => { await document.fonts.ready; return [...document.fonts].map((f) => `${f.family} ${f.status}`.replace(/"/g, '')); })).toEqual(['Inter loaded']);
+  expect(await app.locator('body').evaluate(async () => { await document.fonts.ready; return [...document.fonts].map((f) => `${f.family} ${f.status}`.replace(/"/g, '')); })).toEqual(['JetBrains Mono loaded']);
 });

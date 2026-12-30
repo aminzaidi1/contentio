@@ -1,10 +1,10 @@
 # contentio
 
-A visual map for planning social media content. An Obsidian-style graph links every post to its category, page, format or angle, and to the posts that inspired it.
+A visual map for planning social media content. A graph links every post to its category, page, format or angle, and to the posts that inspired it.
 
-![The graph, with demo posts](docs/graph.png)
+![The graph: glowing threads from each category to its posts, beside a list of them](docs/graph.png)
 
-- **Graph:** your posts and the ones you saved, sized by likes. Tap a dot to follow its links, drag it to pull the graph around, and zoom in to see names and covers.
+- **Graph:** your posts and the ones you saved, sized by likes. A filled square is yours, an empty one is saved. Tap one to follow its threads, drag it to pull the graph around, and zoom in to see names and covers. The list beside it shows the same posts, best first.
 - **Inspiration:** posts and whole pages you like, with their numbers and what to borrow. Import a page's posts from a CSV, such as an [Open Feed Sorter](https://github.com/andreadorizza/open-feed-sorter) export.
 - **Our posts:** a pipeline from idea to posted, a posting calendar, reminders to add numbers, and a library of every hook.
 - **What works:** compares results by keyword, category, angle and format, puts one of your posts next to a top performer, and suggests what to make next.
@@ -66,4 +66,4 @@ This repo is public so the code can be read. No license is granted, so all right
 
 Anything committed here can be read by anyone, for good. That includes the 25 real ThinkBridge posts in `src/data/seed.ts`, with their hooks, planned times and notes. The posts in `src/data/demo.ts` are made up. Numbers and all other posts belong in the app or a backup file, not in this repo.
 
-Built with Preact, Vite and parts of D3. The Inter font comes from Fontsource, under the SIL Open Font License 1.1.
+Built with Preact, Vite and parts of D3. The JetBrains Mono font comes from Fontsource, under the SIL Open Font License 1.1.

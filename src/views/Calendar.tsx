@@ -41,12 +41,12 @@ export function Calendar() {
           return (
             <button key={d} class={[d.slice(0, 7) !== month.value && 'other', d === now && 'now'].filter(Boolean).join(' ')} aria-pressed={d === day.value} aria-label={`${niceDate(d)}, ${plural(list.length, 'post')}`} onClick={() => (day.value = d)}>
               <span>{Number(d.slice(8))}</span>
-              <span class="marks">{list.slice(0, 3).map((p) => <i key={p.id} class={p.status === 'Posted' ? 'dot' : 'dot ours'} />)}{list.length > 3 && <small>+{list.length - 3}</small>}</span>
+              <span class="marks">{list.slice(0, 3).map((p) => <i key={p.id} class={p.status === 'Posted' ? 'dot ours' : 'dot'} />)}{list.length > 3 && <small>+{list.length - 3}</small>}</span>
               <span class="names">{list.slice(0, 2).map((p) => <span key={p.id}>{p.title}</span>)}</span>
             </button>
           );
         })}</div>
-        <span class="who"><i class="dot ours" />Planned<i class="dot" />Posted</span>
+        <span class="who"><i class="dot" />Planned<i class="dot ours" />Posted</span>
       </section>
       <section class="group">
         <h3>{niceDate(day.value)}</h3>

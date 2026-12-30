@@ -14,7 +14,7 @@ export function WhatWorks() {
   const u = ui.value, next = u.works === 'next';
   return (
     <div class="wrap">
-      <Head title="What works" text={next ? 'Ideas drawn from your own numbers and the posts you saved.' : 'The middle result for each group. Pale bars rest on one or two posts, so treat those as hints.'}>
+      <Head title="What works" text={next ? 'Ideas drawn from your own numbers and the posts you saved.' : 'The middle result for each group. Faint bars rest on one or two posts, so treat those as hints.'}>
         <Segmented label="Show" value={u.works} options={[['results', 'Results'], ['next', 'What to make next']]} onChange={(v) => setUi({ works: v })} />
       </Head>
       {next ? <Next /> : <><Results /><Compare /></>}

@@ -22,7 +22,7 @@ export const ui = signal({
   tab: 'graph' as Tab,
   groupBy: 'theme' as GroupBy,
   showOutside: true, showOurs: true, showThreads: true, showSkipped: false,
-  nodeSize: 1, spread: 1, length: 1,
+  nodeSize: 1, spread: 1, length: 1, list: true, motion: true,
   inspiration: 'posts' as 'posts' | 'pages', inspirationSort: 'likes', inspirationTheme: '',
   ours: 'pipeline' as 'pipeline' | 'calendar' | 'hooks', hooksFrom: 'all',
   works: 'results' as 'results' | 'next', sizeBy: 'likes' as MeasureKey,
