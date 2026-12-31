@@ -3,7 +3,7 @@ import { artifactStore } from './data/artifact';
 import { localStore } from './data/local';
 import type { Page, Post } from './data/types';
 import { Graph } from './graph/Graph';
-import { cutShort, dueForNumbers, pages, posts, problem, ready, say, setUi, sheet, store, TABS, toast, ui, type Tab } from './state';
+import { allPosts, cutShort, dueForNumbers, pages, posts, problem, ready, say, setUi, sheet, store, TABS, toast, ui, type Tab } from './state';
 import './style.css';
 import { draftOf } from './ui/draft';
 import { Sheets } from './ui/Sheets';
@@ -49,6 +49,8 @@ async function start(saved?: unknown) {
   const arrived = (name: string) => {
     seen.add(name);
     if (seen.size < 2 || ready.value) return;
+    // Covers with a known style are best seen side by side, so open that way when there are some.
+    if (!before?.ui && allPosts.value.filter((p) => p.image && p.design).length >= 5) setUi({ groupBy: 'design' });
     problem.value = ''; ready.value = true;
     if (before?.sheet) sheet.value = before.sheet;
   };

@@ -1,13 +1,13 @@
 import { computed, signal } from '@preact/signals';
 import type { Page, Post, Store } from './data/types';
-import { SKIPPED } from './data/types';
+import { DESIGNS, SKIPPED } from './data/types';
 import { numbersDue } from './lib/plan';
-import type { MeasureKey } from './lib/stats';
+import type { MeasureKey, SizeKey } from './lib/stats';
 import { today } from './lib/text';
 
 export const TABS = [['graph', 'Graph'], ['inspiration', 'Inspiration'], ['ours', 'Our posts'], ['works', 'What works']] as const;
 export type Tab = (typeof TABS)[number][0];
-export type GroupBy = 'theme' | 'page' | 'format' | 'angle';
+export type GroupBy = 'theme' | 'page' | 'format' | 'angle' | 'design';
 
 export const store = signal<Store | null>(null);
 export const posts = signal<Map<string, Post>>(new Map());
@@ -20,13 +20,15 @@ export const cutShort = signal<string[]>([]);
 /** Everything about where you are in the app. Kept in one object so it can be saved and put back. */
 export const ui = signal({
   tab: 'graph' as Tab,
+  /** The canvas shows every cover at once. Threads shows posts as marks tied to their group. */
+  view: 'canvas' as 'canvas' | 'threads', tileBy: 'auto' as SizeKey,
   groupBy: 'theme' as GroupBy,
   showOutside: true, showOurs: true, showThreads: true, showSkipped: false,
   nodeSize: 1, spread: 1, length: 1, list: true, motion: true,
   inspiration: 'posts' as 'posts' | 'pages', inspirationSort: 'likes', inspirationTheme: '',
   ours: 'pipeline' as 'pipeline' | 'calendar' | 'hooks', hooksFrom: 'all',
   works: 'results' as 'results' | 'next', sizeBy: 'likes' as MeasureKey,
-  measure: 'commentRate' as MeasureKey, splitBy: 'keyword' as 'keyword' | 'theme' | 'angle' | 'format',
+  measure: 'commentRate' as MeasureKey, splitBy: 'design' as 'design' | 'keyword' | 'theme' | 'angle' | 'format',
   compareOurs: '', compareOutside: '',
 });
 export const setUi = (patch: Partial<typeof ui.value>) => { ui.value = { ...ui.value, ...patch }; };
@@ -62,5 +64,7 @@ export const dueForNumbers = computed(() => { const day = today(); return ourPos
 export const isSkipped = (p: Post) => (SKIPPED as readonly string[]).includes(p.status ?? '');
 export const pageName = (id?: string) => pages.value.get(id ?? '')?.name || (id ? '@' + id : 'Unknown page');
 export const ledTo = (id: string) => allPosts.value.filter((p) => p.inspiredBy?.includes(id));
-export const known = (key: 'theme' | 'angle') => [...new Set(allPosts.value.map((p) => p[key]).filter((x): x is string => !!x))].sort();
-export const groupOf = (p: Post, by: GroupBy) => (by === 'page' ? pageName(p.page) : p[by] || { theme: 'No category', format: 'No format yet', angle: 'No angle yet' }[by]);
+export const known = (key: 'theme' | 'angle' | 'design') => [...new Set(allPosts.value.map((p) => p[key]).filter((x): x is string => !!x))].sort();
+/** The design styles to choose from: the starting list, then any others in use. */
+export const designNames = () => [...new Set([...Object.keys(DESIGNS), ...known('design')])];
+export const groupOf = (p: Post, by: GroupBy) => (by === 'page' ? pageName(p.page) : p[by] || { theme: 'No category', format: 'No format yet', angle: 'No angle yet', design: 'No style yet' }[by]);

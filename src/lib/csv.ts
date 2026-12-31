@@ -25,7 +25,7 @@ export function writeCsv(posts: Post[], handle: (p: Post) => string): string {
   const cols: [string, (p: Post) => unknown][] = [
     ['Profile', handle], ['URL', (p) => p.link], ['Date', (p) => p.postedOn], ['Caption', (p) => p.title],
     ...STATS.map((k) => [k[0].toUpperCase() + k.slice(1), (p: Post) => p.stats?.[k]] as [string, (p: Post) => unknown]),
-    ['Numbers from', (p) => p.statsOn], ['Hook', (p) => p.hook], ['Status', (p) => p.status], ['Category', (p) => p.theme], ['Angle', (p) => p.angle], ['Format', (p) => p.format], ['Keyword', (p) => p.keyword],
+    ['Numbers from', (p) => p.statsOn], ['Hook', (p) => p.hook], ['Status', (p) => p.status], ['Category', (p) => p.theme], ['Angle', (p) => p.angle], ['Design style', (p) => p.design], ['Format', (p) => p.format], ['Keyword', (p) => p.keyword],
     ['Batch', (p) => p.batch], ['Post number', (p) => p.postNo], ['Planned for', (p) => p.plannedOn], ['Notes', (p) => p.notes], ['Id', (p) => p.id],
   ];
   return '\uFEFF' + [cols.map(([h]) => h), ...posts.map((p) => cols.map(([, of]) => cell(of(p))))].map((r) => r.join(',')).join('\r\n') + '\r\n';

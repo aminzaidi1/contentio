@@ -39,7 +39,7 @@ const Stat = ({ value, label }: { value: string; label: string }) => <div><b>{va
 function PostSheet({ post: p }: { post: Post }) {
   const ours = p.kind === 'ours', from = (p.inspiredBy ?? []).map((i) => posts.value.get(i)).filter((x): x is Post => !!x), led = ledTo(p.id);
   const page = pages.value.get(p.page ?? '');
-  const facts = [p.theme, [p.format, p.slides && p.slides > 1 && `${p.slides} slides`].filter(Boolean).join(', '), p.angle, p.keyword && `Keyword ${p.keyword}`, ours && p.batch, ours && p.postNo && `Post ${p.postNo}`, ours && p.status !== 'Posted' && p.plannedOn && `Planned for ${niceDate(p.plannedOn)}`, p.postedOn && `Posted ${niceDate(p.postedOn)}`].filter(Boolean);
+  const facts = [p.theme, [p.format, p.slides && p.slides > 1 && `${p.slides} slides`].filter(Boolean).join(', '), p.angle, p.design, p.keyword && `Keyword ${p.keyword}`, ours && p.batch, ours && p.postNo && `Post ${p.postNo}`, ours && p.status !== 'Posted' && p.plannedOn && `Planned for ${niceDate(p.plannedOn)}`, p.postedOn && `Posted ${niceDate(p.postedOn)}`].filter(Boolean);
   const rates = (['commentRate', 'shareRate', 'likeRate'] as const).map((k) => [MEASURES[k].label.toLowerCase(), MEASURES[k].of(p, page)] as const).filter(([, v]) => v != null).map(([l, v]) => `${full(v)} ${l}`);
   return (
     <SheetFrame top={<span class="who"><Dot post={p} />{ours ? `Ours, ${(p.status ?? '').toLowerCase()}` : <button class="link" onClick={() => p.page && page && (sheet.value = { t: 'page', id: p.page })}>{pageName(p.page)}</button>}</span>}>

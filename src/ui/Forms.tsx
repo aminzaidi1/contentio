@@ -4,7 +4,7 @@ import { FORMATS, SKIPPED, STAGES, STAT_KEYS, type Page, type Post } from '../da
 import { applyPage, applyPost, FieldError, newPage, statLabel } from '../lib/edit';
 import { shrink } from '../lib/image';
 import { parseHandle, today } from '../lib/text';
-import { allPosts, dueForNumbers, known, outsidePosts, ownPageId, pages, posts, say, sayFailed, sheet, store, type PostDraft } from '../state';
+import { allPosts, designNames, dueForNumbers, known, outsidePosts, ownPageId, pages, posts, say, sayFailed, sheet, store, type PostDraft } from '../state';
 import { Cover, Icon, Segmented, Select } from './bits';
 import { draftOf } from './draft';
 import { DeleteButton, SheetFrame } from './Sheets';
@@ -61,11 +61,11 @@ export function EditPost({ id, draft }: { id?: string; draft: PostDraft }) {
   const read = async () => {
     setReading(true); setHint('Reading the screenshot…');
     try {
-      const v = await s!.readScreenshot!(shot!.blob, { themes: known('theme'), angles: known('angle') });
+      const v = await s!.readScreenshot!(shot!.blob, { themes: known('theme'), angles: known('angle'), designs: designNames() });
       let n = 0;
       if (draft.quick) for (const k of STAT_KEYS) if (typeof v[k] === 'number') f[k] = ''; // Fresh numbers replace the old ones.
       const put = (k: string, x: unknown) => { if (!f[k] && ((typeof x === 'string' && x) || (typeof x === 'number' && Number.isFinite(x)))) { f[k] = String(x); n++; } };
-      if (!draft.quick) { put('page', v.page); put('title', v.title); put('format', (FORMATS as readonly string[]).includes(v.format ?? '') ? v.format : null); put('keyword', v.keyword); put('theme', v.category); put('angle', v.angle); if (ours) put('hook', v.title); }
+      if (!draft.quick) { put('page', v.page); put('title', v.title); put('format', (FORMATS as readonly string[]).includes(v.format ?? '') ? v.format : null); put('keyword', v.keyword); put('theme', v.category); put('angle', v.angle); put('design', v.design); if (ours) put('hook', v.title); }
       for (const k of STAT_KEYS) put(k, typeof v[k] === 'number' ? v[k] : null);
       setHint(n ? 'Filled in. Check the numbers before you save.' : 'Nothing new to fill in. Fields that already had something were left alone.');
     } catch (e) { setHint((e as { code?: string })?.code === 'rate_limited' ? 'Too many requests just now. Try again in a minute, or type the numbers in.' : 'Could not read this one. Type the numbers in instead.'); }
@@ -103,6 +103,7 @@ export function EditPost({ id, draft }: { id?: string; draft: PostDraft }) {
         <div class="cols">
           {input('theme', 'Category', { list: 'known-themes', placeholder: 'Pick one or type a new one' })}
           {input('angle', 'Angle', { list: 'known-angles', placeholder: 'Such as Tier list' })}
+          {input('design', 'Design style', { list: 'known-designs', placeholder: 'Such as Editorial' })}
           <Select showLabel label="Format" value={f.format} options={[['', 'Not set'], ...options(FORMATS)]} onChange={(v) => { f.format = v; redraw(); }} />
           {input('keyword', 'Comment keyword')}
           {ours && f.status !== 'Posted' ? input('plannedOn', 'Planned for', { type: 'date' }) : input('postedOn', 'Posted on', { type: 'date' })}
@@ -115,6 +116,7 @@ export function EditPost({ id, draft }: { id?: string; draft: PostDraft }) {
         </div>}
         <datalist id="known-pages">{[...pages.value.values()].filter((g) => g.kind !== 'ours' && g.handle).map((g) => <option key={g.id} value={g.handle} />)}</datalist>
         <datalist id="known-themes">{known('theme').map((x) => <option key={x} value={x} />)}</datalist>
+        <datalist id="known-designs">{designNames().map((x) => <option key={x} value={x} />)}</datalist>
         <datalist id="known-angles">{known('angle').map((x) => <option key={x} value={x} />)}</datalist>
         {foot(id ? <DeleteButton from="posts" id={id} what="Post" /> : false)}
       </div>

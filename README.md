@@ -1,13 +1,15 @@
 # contentio
 
-A visual map for planning social media content. A graph links every post to its category, page, format or angle, and to the posts that inspired it.
+A visual map for planning social media content. A graph links every post to its category, page, format, angle or design style, and to the posts that inspired it.
 
 ![The graph: glowing threads from each category to its posts, beside a list of them](docs/graph.png)
 
-- **Graph:** your posts and the ones you saved, sized by likes. A filled square is yours, an empty one is saved. Tap one to follow its threads, drag it to pull the graph around, and zoom in to see names and covers. The list beside it shows the same posts, best first.
+- **Graph, as a canvas:** every cover in view at once, in groups, with threads from the posts you saved to the ones they led to. Covers are sized by views, Instagram's name for impressions, or by likes where a post has no views. Tap one to bring it close, and again to open it.
+- **Graph, as threads:** the same posts as marks tied to their group, sized by likes. A filled square is yours, an empty one is saved. Tap one to follow its threads, drag it to pull the graph around, and zoom in to see names and covers. The list beside it shows the same posts, best first.
 - **Inspiration:** posts and whole pages you like, with their numbers and what to borrow. Import a page's posts from a CSV, such as an [Open Feed Sorter](https://github.com/andreadorizza/open-feed-sorter) export.
 - **Our posts:** a pipeline from idea to posted, a posting calendar, reminders to add numbers, and a library of every hook.
-- **What works:** compares results by keyword, category, angle and format, puts one of your posts next to a top performer, and suggests what to make next.
+- **What works:** compares results by design style (with the covers), keyword, category, angle and format, puts one of your posts next to a top performer, and suggests what to make next.
+- **Design styles:** pick one for a post, or let Claude name it from the cover (in the Claude artifact only). The starting list is `DESIGNS` in `src/data/types.ts`.
 - **Back up or restore** (in Our posts): a full JSON backup, and a CSV for spreadsheets.
 
 ## Run it
@@ -32,7 +34,7 @@ The browser tests need Chromium once: `npx playwright install chromium`. CI runs
 | Folder | What it holds |
 | --- | --- |
 | `src/data` | The data types, demo data, and one file per place that content can be stored |
-| `src/graph` | The force layout, the canvas drawing, and the graph view |
+| `src/graph` | The two layouts, the drawing, and the graph view |
 | `src/lib` | Stats, number parsing and form rules, all without any interface code |
 | `src/views`, `src/ui` | The other tabs, the detail sheets and the forms |
 

@@ -36,7 +36,7 @@ export function applyPost(old: Omit<Post, 'id'> | null, kind: Post['kind'], f: R
   const page = kind === 'ours' ? ownPage : parseHandle(v('page'));
   if (!page) throw new FieldError('Add the page it came from.', 'page');
   const base = withStats(old ?? { kind, title: '', addedOn: day, source: 'Added on the page' }, stats, day);
-  const shared = { ...base, kind, page, title: v('title'), theme: v('theme'), angle: v('angle'), format: v('format'), keyword: v('keyword').toUpperCase(), link: link(v('link')), postedOn: v('postedOn'), notes: v('notes'), image };
+  const shared = { ...base, kind, page, title: v('title'), theme: v('theme'), angle: v('angle'), design: v('design'), format: v('format'), keyword: v('keyword').toUpperCase(), link: link(v('link')), postedOn: v('postedOn'), notes: v('notes'), image };
   return clean(kind === 'ours' ? { ...shared, status: v('status') || 'Idea', plannedOn: v('plannedOn'), hook: v('hook'), inspiredBy } : { ...shared, status: 'Saved', hook: v('title'), works: v('works') });
 }
 

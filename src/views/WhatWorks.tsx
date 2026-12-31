@@ -1,11 +1,13 @@
+import { useState } from 'preact/hooks';
 import type { Post } from '../data/types';
 import { STAT_KEYS } from '../data/types';
 import { statLabel } from '../lib/edit';
 import { compareGroups, hasStats, MEASURES, type MeasureKey } from '../lib/stats';
 import { full, plural } from '../lib/text';
-import { allPosts, isSkipped, ledTo, ourPosts, outsidePosts, pageName, pages, posts, setUi, sheet, ui } from '../state';
+import { allPosts, designNames, isSkipped, ledTo, ourPosts, outsidePosts, pageName, pages, posts, setUi, sheet, store, ui } from '../state';
 import { gaps, sequels } from '../lib/next';
-import { Cover, Head, Row, Segmented, Select } from '../ui/bits';
+import { Cover, Head, openPost, Row, Segmented, Select } from '../ui/bits';
+import { inTurn, patchPosts } from '../ui/actions';
 import { draftOf } from '../ui/draft';
 
 const pageOf = (p: Post) => pages.value.get(p.page ?? '');
@@ -26,7 +28,7 @@ const startIdea = (p: Partial<Post>) => (sheet.value = { t: 'edit-post', draft: 
 
 function Next() {
   const u = ui.value, measure = MEASURES[u.measure], label = measure.label.toLowerCase();
-  const found = (['angle', 'format'] as const).flatMap((by) => gaps(allPosts.value, pages.value, u.measure, by, isSkipped).slice(0, by === 'angle' ? 5 : 2).map((g) => ({ ...g, by })));
+  const found = (['design', 'angle', 'format'] as const).flatMap((by) => gaps(allPosts.value, pages.value, u.measure, by, isSkipped).slice(0, by === 'angle' ? 4 : by === 'design' ? 3 : 2).map((g) => ({ ...g, by })));
   const again = sequels(allPosts.value, pages.value, u.measure).slice(0, 5);
   const unused = outsidePosts.value.filter((p) => !ledTo(p.id).length).map((post) => ({ post, v: measure.of(post, pageOf(post)) })).filter((x): x is { post: Post; v: number } => x.v != null).sort((a, b) => b.v - a.v).slice(0, 6);
   const counted = ourPosts.value.filter(hasStats).length;
@@ -36,7 +38,7 @@ function Next() {
       <section class="group"><h3>Do it again</h3><p class="mut">{again.length ? 'Our posts that beat our usual result. Good ones for a sequel.' : counted < 5 ? `Our own winners show up here once 5 posts have numbers. ${counted ? `${counted} so far.` : 'None have them yet.'}` : 'No post of ours stands out by this measure yet.'}</p>
         {again.map(({ post, times }) => <div class="lead" key={post.id}><Row post={post} detail={`${full(times)} times our usual`} /><button onClick={() => startIdea({ title: `${post.title}, part 2`, theme: post.theme, angle: post.angle, format: post.format, keyword: post.keyword })}>Plan a sequel</button></div>)}</section>
       <section class="group"><h3>Try what we rarely do</h3><p class="mut">What does well for others by {label}, led by strong ones we have made least of.</p>
-        {found.map((g) => <div class="lead" key={g.by + g.value}><div><b>{g.value}</b><span class="mut">{full(g.result)} {label} across {plural(g.from, 'saved post')}. We have made {g.made || 'none'}.{g.from < 3 && ' Only a hint.'}</span></div><button onClick={() => startIdea({ [g.by]: g.value, inspiredBy: [g.example.id] })}>Start an idea</button></div>)}
+        {found.map((g) => <div class="lead" key={g.by + g.value}><div><b>{g.value}</b><span class="mut">{{ design: 'Design style. ', angle: 'Angle. ', format: 'Format. ' }[g.by]}{full(g.result)} {label} across {plural(g.from, 'saved post')}. We have made {g.made || 'none'}.{g.from < 3 && ' Only a hint.'}</span></div><button onClick={() => startIdea({ [g.by]: g.value, inspiredBy: [g.example.id] })}>Start an idea</button></div>)}
         {!found.length && <p class="mut">No saved post has the numbers for this measure.</p>}</section>
       <section class="group"><h3>Saved posts we haven’t used</h3>
         {unused.map(({ post, v }) => <div class="lead" key={post.id}><Row post={post} detail={`${pageName(post.page)}, ${full(v)} ${label}`} /><button onClick={() => startIdea({ theme: post.theme, angle: post.angle, format: post.format, inspiredBy: [post.id] })}>Start an idea</button></div>)}
@@ -59,15 +61,46 @@ function Results() {
       <p class="note">{counted ? `${counted} of our posts ${counted === 1 ? 'has' : 'have'} numbers so far.` : 'None of our posts have numbers yet, so this only shows posts we saved from others.'}{solid < 2 && ' There is too little here to call a winner.'} Saved posts were picked because we liked them, so they lean toward winners.</p>
       <div class="tools">
         <Select showLabel label="Measure" value={u.measure} options={Object.entries(MEASURES).map(([k, m]) => [k, m.label])} onChange={(v) => setUi({ measure: v as MeasureKey })} />
-        <Select showLabel label="Split by" value={u.splitBy} options={[['keyword', 'Comment keyword'], ['theme', 'Category'], ['angle', 'Angle'], ['format', 'Format']]} onChange={(v) => setUi({ splitBy: v as typeof u.splitBy })} />
+        <Select showLabel label="Split by" value={u.splitBy} options={[['design', 'Design style'], ['keyword', 'Comment keyword'], ['theme', 'Category'], ['angle', 'Angle'], ['format', 'Format']]} onChange={(v) => setUi({ splitBy: v as typeof u.splitBy })} />
       </div>
+      {u.splitBy === 'design' && <NameStyles />}
       <div class="two">
         <section><h3>{measure.label}</h3><span class="who"><i class="dot" />Saved from others<i class="dot ours" />Ours</span>
-          {groups.length ? groups.map((g) => <div class="bars" key={g.key}><span>{g.key}</span><div>{bar(g.outside, g.outsideCount, '')}{bar(g.ours, g.oursCount, 'ours')}</div></div>) : <p class="mut">No post has the numbers for this yet.</p>}
+          {groups.length ? groups.map((g) => <div class="bars" key={g.key}><span>{g.key}</span><div>{u.splitBy === 'design' && <Covers design={g.key} />}{bar(g.outside, g.outsideCount, '')}{bar(g.ours, g.oursCount, 'ours')}</div></div>) : <p class="mut">No post has the numbers for this yet.</p>}
         </section>
         <section><h3>Top posts by this measure</h3><div class="rows">{top.map(({ post, v }) => <Row key={post.id} post={post} detail={pageName(post.page)} right={full(v)} />)}{!top.length && <p class="mut">Nothing to rank yet.</p>}</div></section>
       </div>
     </>
+  );
+}
+
+/** The covers behind a design style, best first. */
+function Covers({ design }: { design: string }) {
+  const measure = MEASURES[ui.value.measure], list = allPosts.value.filter((p) => p.design === design && p.image && !isSkipped(p));
+  const best = list.sort((a, b) => (measure.of(b, pageOf(b)) ?? -1) - (measure.of(a, pageOf(a)) ?? -1)).slice(0, 5);
+  return best.length ? <div class="looks">{best.map((p) => <button key={p.id} aria-label={p.title} onClick={() => openPost(p.id)}><Cover post={p} /></button>)}</div> : null;
+}
+
+/** Looks at covers that have no design style yet and names each one. */
+function NameStyles() {
+  const todo = allPosts.value.filter((p) => p.image && !p.design && !isSkipped(p)), look = store.value?.nameDesign;
+  const [done, setDone] = useState<number | null>(null), [note, setNote] = useState('');
+  if (!todo.length && !note) return null;
+  const go = async () => {
+    const total = todo.length, found: [string, Partial<Post>][] = [];
+    let failed = 0;
+    setNote(''); setDone(0);
+    let n = 0;
+    await inTurn(todo.map((p) => [p.id, p.image!] as const), async ([id, image]) => {
+      try { const design = await look!(image, designNames()); if (design) found.push([id, { design }]); else failed++; } catch { failed++; }
+      setDone(++n);
+    }, 3);
+    if (found.length) await patchPosts(found, `${plural(found.length, 'style')} added`);
+    setDone(null); setNote(failed ? `${failed} of ${plural(total, 'cover')} could not be named. Open the post to pick a style yourself.` : '');
+  };
+  return (
+    <div class="lead"><span>{note || `${plural(todo.length, 'cover')} ${todo.length === 1 ? 'has' : 'have'} no design style yet.`}</span>
+      {look && todo.length > 0 && <button disabled={done != null} onClick={go}>{done != null ? `Looking, ${done} done…` : 'Identify the styles'}</button>}</div>
   );
 }
 
@@ -87,7 +120,7 @@ function Compare() {
       </div>
       <table><tbody>
         <tr><td /><td><Cover post={a} /></td><td><Cover post={b} /></td></tr>
-        {line('Hook', (p) => p.hook || '–')}{line('Format', (p) => [p.format, p.slides && p.slides > 1 && `${p.slides} slides`].filter(Boolean).join(', ') || '–')}{line('Angle', (p) => p.angle || '–')}{line('Keyword', (p) => p.keyword || '–')}
+        {line('Hook', (p) => p.hook || '–')}{line('Format', (p) => [p.format, p.slides && p.slides > 1 && `${p.slides} slides`].filter(Boolean).join(', ') || '–')}{line('Design style', (p) => p.design || '–')}{line('Angle', (p) => p.angle || '–')}{line('Keyword', (p) => p.keyword || '–')}
         {STAT_KEYS.filter((k) => a.stats?.[k] != null || b.stats?.[k] != null).map((k) => line(statLabel(k), (p) => full(p.stats?.[k])))}
         {(['commentRate', 'shareRate', 'likeRate'] as const).filter((k) => [a, b].some((p) => MEASURES[k].of(p, pageOf(p)) != null)).map((k) => line(MEASURES[k].label, (p) => full(MEASURES[k].of(p, pageOf(p)))))}
         {b.works && <tr><th scope="row">What to borrow</th><td colSpan={2}>{b.works}</td></tr>}

@@ -9,7 +9,7 @@ type Row = Record<string, unknown>;
 const isRow = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
 const goodId = (v: unknown): v is string => typeof v === 'string' && /^[\w.~:@+-]{1,200}$/.test(v) && !/^\.\.?$/.test(v);
 const stats = (v: Row) => Object.fromEntries(STAT_KEYS.filter((k) => typeof v[k] === 'number' && Number.isFinite(v[k])).map((k) => [k, v[k]]));
-const TEXT = ['title', 'name', 'page', 'handle', 'hook', 'status', 'theme', 'batch', 'postNo', 'format', 'angle', 'keyword', 'link', 'plannedOn', 'postedOn', 'statsOn', 'works', 'avoid', 'notes', 'image', 'source', 'addedOn', 'checkedOn'];
+const TEXT = ['title', 'name', 'page', 'handle', 'hook', 'status', 'theme', 'batch', 'postNo', 'format', 'angle', 'design', 'keyword', 'link', 'plannedOn', 'postedOn', 'statsOn', 'works', 'avoid', 'notes', 'image', 'source', 'addedOn', 'checkedOn'];
 const COUNTS = ['slides', 'followers', 'postsCount'];
 
 /** Keeps a row only if the app can show it, and drops fields of the wrong type. Fields it doesn't know stay as they are. */

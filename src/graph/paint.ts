@@ -15,7 +15,7 @@ export interface Scene {
   isFaint(post: Post): boolean;
   cover(post: Post): CanvasImageSource | null;
 }
-const FONT = '"JetBrains Mono", ui-monospace, Menlo, monospace';
+export const FONT = '"JetBrains Mono", ui-monospace, Menlo, monospace';
 const TAU = Math.PI * 2;
 
 /** Marks grow slower than the zoom, so they stay small far out and close up. */
@@ -30,15 +30,15 @@ export function shorten(c: CanvasRenderingContext2D, text: string, width: number
 
 /** A steady number from 0 to 1 for a name, so every thread keeps its own bend. */
 const seeds = new Map<string, number>();
-function seedOf(s: string): number {
+export function seedOf(s: string): number {
   let v = seeds.get(s);
   if (v === undefined) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); v = ((h ^ (h >>> 13)) >>> 0) / 2 ** 32; seeds.set(s, v); }
   return v;
 }
-const DUST = Float32Array.from({ length: 1024 }, (_, i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); });
+export const DUST = Float32Array.from({ length: 1024 }, (_, i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); });
 
 let halo: HTMLCanvasElement | null = null;
-function glow(c: CanvasRenderingContext2D, x: number, y: number, r: number, opacity: number) {
+export function glow(c: CanvasRenderingContext2D, x: number, y: number, r: number, opacity: number) {
   if (!halo) {
     halo = document.createElement('canvas'); halo.width = halo.height = 128;
     const g = halo.getContext('2d')!, f = g.createRadialGradient(64, 64, 0, 64, 64, 64);

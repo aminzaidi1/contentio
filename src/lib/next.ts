@@ -4,8 +4,8 @@ import { hasStats, median, MEASURES, type MeasureKey } from './stats';
 const worth = (g: Gap) => (g.result / (g.made + 1)) * (g.from / (g.from + 1));
 export interface Gap { value: string; result: number; from: number; made: number; example: Post }
 
-/** Angles or formats that did well for others, set against how often we have used them. Strong results we have made least of come first, and a single post counts for less than several. */
-export function gaps(posts: Post[], pages: Map<string, Page>, measure: MeasureKey, by: 'angle' | 'format', skipped: (p: Post) => boolean): Gap[] {
+/** Angles, formats or design styles that did well for others, set against how often we have used them. Strong results we have made least of come first, and a single post counts for less than several. */
+export function gaps(posts: Post[], pages: Map<string, Page>, measure: MeasureKey, by: 'angle' | 'format' | 'design', skipped: (p: Post) => boolean): Gap[] {
   const of = (p: Post) => MEASURES[measure].of(p, pages.get(p.page ?? ''));
   const outside = posts.filter((p) => p.kind !== 'ours' && p[by] && of(p) != null);
   const typical = median(outside.map(of));
