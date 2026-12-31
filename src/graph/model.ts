@@ -2,7 +2,7 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 import type { Post } from '../data/types';
 
 /** A dot on the graph: either a post, or the group that posts link to. */
-export interface Node { id: string; label: string; post?: Post; r: number; links: number; x: number; y: number; vx: number; vy: number; fx?: number | null; fy?: number | null }
+export interface Node { id: string; label: string; post?: Post; r: number; links: number; x: number; y: number; vx: number; vy: number; fx?: number | null; fy?: number | null; /** Where it belongs on the canvas and how big it is there. The threads view has no tiles. */ tile?: { x: number; y: number; w: number; h: number } }
 export interface Link { source: Node; target: Node; kind: 'group' | 'inspired' }
 export interface Model { nodes: Node[]; links: Link[] }
 export interface Forces { spread: number; length: number }

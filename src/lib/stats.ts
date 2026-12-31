@@ -14,8 +14,18 @@ export const MEASURES = {
   saves: { label: 'Saves', of: raw('saves') },
   shares: { label: 'Shares', of: raw('shares') },
   reach: { label: 'Reach', of: raw('reach') },
+  views: { label: 'Views (impressions)', of: raw('views') },
 } satisfies Record<string, Measure>;
 export type MeasureKey = keyof typeof MEASURES;
+
+/** One number to show for a post, and which kind it is. */
+export interface Shown { key: MeasureKey; value: number; isRate: boolean }
+export type SizeKey = MeasureKey | 'auto';
+/** `auto` is views, Instagram's name for impressions. Other people's posts rarely show them, so likes stand in there. */
+export function shownNumber(p: Post, by: SizeKey, page?: Page): Shown | null {
+  for (const key of by === 'auto' ? (['views', 'likes'] as const) : [by]) { const value = MEASURES[key].of(p, page); if (value != null) return { key, value, isRate: key.endsWith('Rate') }; }
+  return null;
+}
 
 export const hasStats = (p: Post) => !!p.stats && Object.keys(p.stats).length > 0;
 

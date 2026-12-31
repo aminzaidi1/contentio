@@ -18,6 +18,7 @@ async function find(page: Page, title: string) {
 
 test('finds a post in the graph, and lets go of it and takes it again with a tap', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Threads' }).click();
   await find(page, 'Data scientist map');
   const peek = page.locator('.peek'), stage = (await page.locator('canvas').boundingBox())!, list = (await page.locator('.log').boundingBox())!;
   // The graph has the space that the list leaves free: above it on a phone, left of it on a computer.
@@ -33,7 +34,8 @@ test('finds a post in the graph, and lets go of it and takes it again with a tap
 
 test('draws the first post added to an empty graph', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.log')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Canvas' })).toBeVisible();
+  await expect(page.getByText('Loading your posts')).toBeHidden();
   await page.evaluate(() => new Promise<void>((ok, no) => {
     const r = indexedDB.open('contentio');
     r.onsuccess = () => { const t = r.result.transaction('posts', 'readwrite'); t.objectStore('posts').clear(); t.oncomplete = () => { r.result.close(); ok(); }; };
@@ -41,15 +43,44 @@ test('draws the first post added to an empty graph', async ({ page }) => {
   }));
   await page.reload();
   await expect(page.getByText('Nothing here yet')).toBeVisible();
-  // The top left, which the list and its lines never reach.
-  const lit = () => page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width * 0.6, c.height * 0.55).data.filter((v, i) => i % 4 === 0 && v > 200).length);
-  expect(await lit()).toBe(0);
+  // Solid pixels, so the faint dust in the background doesn't count.
+  const solid = () => page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width * 0.6, c.height * 0.55).data.filter((v, i) => i % 4 === 3 && v > 200).length);
+  expect(await solid()).toBe(0);
   await page.getByRole('button', { name: 'Add a post' }).first().click();
   await page.locator('[name=title]').fill('First of all');
   await page.locator('[name=page]').fill('@Some.Page');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.toast')).toContainText('Added');
-  await expect.poll(lit).toBeGreaterThan(100);
+  await expect.poll(solid).toBeGreaterThan(100);
+});
+
+test('shows every post on the canvas, brings one close with a tap and opens it with another', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Canvas' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.log')).toHaveCount(0); // Nothing needs opening first.
+  await page.getByRole('button', { name: 'Add a post' }).click();
+  await page.locator('[name=title]').fill('A big one');
+  await page.locator('[name=page]').fill('@Some.Page');
+  await page.locator('[name=views]').fill('250K');
+  await page.locator('[name=design]').fill('Editorial');
+  await page.locator('dialog input[type=file]').setInputFiles('docs/graph.png');
+  await expect(page.locator('dialog img')).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.toast')).toContainText('Added');
+  await page.getByLabel('Group by').selectOption('design');
+  await find(page, 'A big one');
+  const peek = page.locator('.peek');
+  await expect(peek).toContainText('250K');
+  await page.waitForTimeout(1200); // The view glides to the post.
+  const stage = (await page.locator('canvas').boundingBox())!, list = (await page.locator('.log').boundingBox())!, wide = list.width < stage.width;
+  const middle = [stage.x + (wide ? list.x - stage.x : stage.width) / 2, stage.y + (wide ? stage.height : list.y - stage.y) / 2] as const;
+  await page.mouse.click(...middle);
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'A big one' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('Editorial');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await tab(page, 'What works');
+  await page.getByLabel('Measure').selectOption('views');
+  await expect(page.locator('.bars', { hasText: 'Editorial' }).locator('.looks img')).toBeVisible();
 });
 
 test('adds a post, changes it, and still has it after a reload', async ({ page }) => {

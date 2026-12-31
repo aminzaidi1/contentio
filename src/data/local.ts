@@ -70,5 +70,6 @@ export async function localStore(): Promise<Store> {
     },
     readScreenshot: null,
     suggestHooks: null,
+    nameDesign: null,
   };
 }
